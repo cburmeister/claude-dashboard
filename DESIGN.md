@@ -2,79 +2,94 @@
 
 The dashboard is a working tool: it is read at a glance and scanned in
 detail. Precision and density come before ornament. The shell gives it its
-identity: a dark ink rail, one typeface, and data colors that never change
+identity: a dark ink sidebar, one typeface, and data colors that never change
 meaning.
 
-## Build
+## Stack
 
-There is no build step. `web/` is served as is, and the page uses platform
-features in place of tooling:
+The page lives in `frontend/` and builds into `web/`, which the Python server
+serves as static files.
 
-| Need | Feature |
+| Part | Choice |
 |---|---|
-| Themes | `color-scheme` plus `light-dark()` on every color token |
-| Colors | OKLCH for neutrals; the data palette stays in sRGB hex |
-| Structure | cascade layers (`vendor`, `reset`, `tokens`, `base`, `shell`, `components`, `charts`) and native nesting |
-| Responsive cards | container queries (`.card`, `.kpi-group`) |
-| Section tracking | `scroll-target-group` and `:target-current`, with an `IntersectionObserver` where they are missing |
-| Scroll edges | scroll-driven animations fade the edge of a table or nav strip that scrolls |
-| Selects | `appearance: base-select`, with the native select where it is missing |
-| Theme switch | the View Transitions API: the new theme grows as a circle from the control |
-| Entrances | `@starting-style` and `transition-behavior: allow-discrete` |
+| Components | shadcn/ui, style `base-nova`, on Base UI. The generated components are in `src/components/ui` and are ours to edit. |
+| Charts | Recharts, through shadcn's `ChartContainer`, so series colors are CSS variables and follow the theme with no redraw |
+| Styling | Tailwind CSS 4; the tokens are CSS variables in `src/index.css` |
+| Build | Vite 8 and TypeScript 7; `oxlint` for lint |
+| Font | Hanken Grotesk, variable, from `@fontsource-variable` |
+| Icons | lucide |
 
-Charts draw on canvas, which needs concrete colors. `app.js` resolves each
-token through a hidden element and a 1×1 canvas (`rgbOf`), and clears that
-cache when the theme changes.
+`make dev` serves the page with hot reload on port 5173 and sends `/api` to
+the dashboard on 7878. `make lint` type-checks and lints.
 
 ## Tokens
 
-All tokens live in `style.css`, `@layer tokens`.
+All tokens are in `src/index.css`: `:root` for light, `.dark` for dark. The
+theme switch in the sidebar sets the `dark` class. A script in `index.html`
+sets it before first paint, so the page never flashes the wrong theme.
 
-- **Neutrals** are cool graphite (OKLCH hue 275): `--page`, `--surface`,
-  `--surface-2`, `--raised`, `--ink`, `--ink-2`, `--grid`, `--axis`,
-  `--border`, `--border-strong`, `--wash`, `--wash-2`, `--empty`.
-- **Rail** is ink with a violet cast (`--rail`, hue 288). It is dark in both
-  themes and sets `color-scheme: dark` for its own contents.
-- **Accent** `--accent` is clay, from the brand mark. It is used for focus
-  rings, the current section icon, and select checkmarks. It is not used for
-  data.
-- **Data series** `--s1` to `--s8`, `--other`, and the `--seq-*` ramp keep
-  their slot order in both themes. A model, seat, or category keeps its slot;
-  color never follows rank.
-- **Status** `--good`, `--warning`, `--critical` always come with a shape
-  (circle, triangle, square) and a word.
-
-Contrast, measured in Chrome: `--ink-2` on every surface is 6.0:1 or more in
-light and 7.1:1 or more in dark. `--accent` on the page is 4.2:1 (focus rings
-need 3:1).
+- **Neutrals** are cool graphite (OKLCH hue 275), mapped onto shadcn's roles:
+  `background`, `card`, `popover`, `muted`, `accent`, `border`, `input`.
+  `track` is the empty part of a meter or bar.
+- **Sidebar** is ink with a violet cast (hue 288). It is dark in both themes.
+- **Ring** is clay, from the brand mark: focus rings and the current
+  section's icon. It is never used for data.
+- **Chart slots** `chart-1` to `chart-8`, `chart-other`, and the `seq-1` to
+  `seq-7` ramp. The palette passes the dataviz validator in both themes
+  (`validate_palette.js`). A model, seat, or category keeps its slot; color
+  never follows rank. In light mode four slots are under 3:1 on white, so
+  every chart has a legend and a table view.
+- **Status** `good`, `warning`, `critical` always come with a shape (circle,
+  triangle, square) and a word.
+- **Link** is a darker blue than `chart-1`, for text contrast.
 
 ## Type
 
-One family: Hanken Grotesk, variable, self-hosted in `web/vendor/fonts`. Its
-figures are tabular, so numbers line up in tiles and tables.
+One family, Hanken Grotesk. Its figures are tabular, so numbers line up in
+tiles and tables.
 
 | Role | Size | Weight |
 |---|---|---|
-| KPI value | 1.75rem | 600 |
+| Stat value | 1.75rem | 600 |
 | Section heading | 1.25rem | 600 |
-| Card title, brand | 0.9375rem | 600 |
-| Body, controls | 0.875rem | 400–500 |
-| Card subtitle, table, legend | 0.8125rem | 400 |
-| Meta, axis, footer | 0.75rem | 400–500 |
+| Total in a chart header | 1.25rem | 600 |
+| Card title | 0.9375rem | 600 |
+| Body, card description, table | 0.8125rem | 400–500 |
+| Meta, axis | 0.6875–0.75rem | 400–500 |
+
+## Charts
+
+Every chart follows the dataviz mark specs: bars at most 24px wide with a 4px
+rounded top on the topmost segment and a 2px gap between stacked segments;
+2px lines; solid hairline grid; reference lines dashed 6/4 at 1.5px in the
+muted text color, ending in their name and number. Every chart has a legend
+when it has two or more series, and a table view. Charts that share the time
+buckets share a crosshair.
+
+| Concept | What it answers |
+|---|---|
+| Spend by model | Each model's total in the header; select one to put it on the baseline in its color, with every other model folded into one gray stack above it |
+| Pace meter | A quota bar with notches at 70% and 90%, a dashed mark for how much of the window has gone, and a forecast: use at reset, or when the limit runs out first |
+| Cache hit rate | The hit rate per period on a zoomed scale, against the whole range as a dashed line, so a dip stands out |
+| Activity | Sessions, prompts, and agent time in one chart; the header shows each total and picks the one drawn |
+| When you prompt | A weekday-by-hour heatmap on the sequential ramp, with row totals to the right, column totals above, and a readout of the cell under the pointer |
+| Top tools | Ranked bars, with the failed share at the end of each bar in the status red |
+| Time to merge | One dot per merged PR on a log scale of hours, with the median as a reference line |
+| Claude Code share | The share of the org's merged PRs that say Claude Code, per week, with the latest full week labelled |
 
 ## Layout
 
-- Desktop: a 236px rail, a sticky top bar with the filters, and a 12-column
-  grid of cards with 16px gaps. Sections are 40px apart.
-- Below 1024px the rail becomes a sticky header with a scrolling section
-  strip. Below 640px the filters take the full width.
-- Spacing uses a 4px base (`--sp-*`). Cards have a 12px radius and a
-  hairline border, with no shadow. Only overlays (tooltip, toast, select
-  picker) have a shadow.
+- Desktop: the sidebar (16rem, collapsible to icons), a sticky top bar with
+  the filters, and sections of cards with 16px gaps, 40px apart.
+- Below 768px the sidebar is a slide-out sheet. Below 640px the filters take
+  the full width.
+- Cards have a hairline border and no shadow. Only overlays (tooltips,
+  menus, toasts) have a shadow.
 
 ## Motion
 
-Motion shows a change of state and nothing else: 150ms on hover and press,
-600ms on a meter fill, and one authored moment, the theme reveal. With
-reduced motion set, the reveal, smooth scrolling, the skeleton shimmer, and
-the meter transitions are off.
+Motion shows a change of state and nothing else: color on hover and press,
+the meter fill, and one authored moment, the theme switch, where the new
+theme grows as a circle from the control (View Transitions). With reduced
+motion set, the reveal, smooth scrolling, and the meter transition are off.
+A refresh holds the last render: there is no skeleton flash.

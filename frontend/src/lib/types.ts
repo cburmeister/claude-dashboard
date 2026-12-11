@@ -1,0 +1,159 @@
+export type Range = "24h" | "7d" | "30d" | "90d" | "1y"
+export const RANGES: Range[] = ["24h", "7d", "30d", "90d", "1y"]
+
+export type Kpis = {
+  cost: number
+  output: number
+  tokens: number
+  cache_hit: number | null
+  sessions: number
+  prompts: number
+  busy_hours: number
+  tool_calls: number
+  tool_error_rate: number | null
+  compactions: number
+  artifacts: number
+  artifacts_distinct: number
+  prs_merged: number
+  prs_opened: number
+  reviews_given: number
+  ttm_median_h: number | null
+  ready_to_merge_median_h: number | null
+  first_review_median_h: number | null
+}
+
+type Counted = { label: string; n: number; errors: number }
+
+export type Series = {
+  tokens: { input: number[]; output: number[]; cache_read: number[]; cache_write: number[]; thinking: number[] }
+  cache_hit: (number | null)[]
+  models: string[]
+  cost_by_model: Record<string, number[]>
+  output_by_model: Record<string, number[]>
+  sessions: number[]
+  prompts: number[]
+  commands: number[]
+  busy_hours: number[]
+  tool_calls: number[]
+  subagent_tool_calls: number[]
+  tool_errors: number[]
+  artifacts_new: number[]
+  artifacts_updated: number[]
+  prs_opened: number[]
+  prs_merged_claude: number[]
+  prs_merged_other: number[]
+  reviews_given: number[]
+  ttm_median_h: (number | null)[]
+  ready_to_merge_median_h: (number | null)[]
+  ttm_histogram: { label: string; n: number }[]
+  ttm_points: [number, number, number, string][]
+}
+
+export type Limit = { kind: string; percent: number; severity: string; resets_at: number | null }
+
+export type Seat = {
+  n: number
+  email: string | null
+  role: string | null
+  updated: number | null
+  limits: Limit[]
+  extra: { used: number; limit: number | null; currency: string } | null
+}
+
+export type Session = {
+  session_id: string
+  title: string | null
+  project: string
+  account: number | null
+  started: number
+  last: number
+  busy: number
+  cost: number
+  output: number
+  tools: number
+  context: number
+  compactions: number
+  models: string[]
+}
+
+export type OpenPr = {
+  repo: string
+  number: number
+  title: string
+  url: string
+  draft: number
+  created: number
+  reviews: number
+  additions: number
+  deletions: number
+}
+
+export type MergedPr = {
+  repo: string
+  number: number
+  title: string
+  url: string
+  created: number
+  merged: number
+  claude: number
+}
+
+export type Artifact = {
+  url: string
+  path: string | null
+  first: number
+  last: number
+  publishes: number
+  session_title: string | null
+}
+
+export type TaskStatus = {
+  interval: number
+  last_ok: number | null
+  last_error: number | null
+  error: string | null
+  duration_ms: number | null
+}
+
+export type Dashboard = {
+  range: Range
+  unit: "hour" | "day" | "week"
+  step: number
+  x: number[]
+  start: number
+  end: number
+  now: number
+  kpis: Kpis
+  previous: Kpis
+  series: Series
+  breakdowns: {
+    models: { model: string; messages: number; output: number; cache_read: number; cost: number }[]
+    projects: { project: string; sessions: number; cost: number; output: number; busy_hours: number }[]
+    tools: Counted[]
+    bash: Counted[]
+    skills: Counted[]
+    mcp: Counted[]
+    agents: Counted[]
+    heatmap: number[][]
+  }
+  tables: { sessions: Session[]; open_prs: OpenPr[]; merged_prs: MergedPr[]; artifacts: Artifact[] }
+  seats: {
+    current: Seat[]
+    samples: Record<string, Record<string, [number, number][]>>
+    extra: Record<string, [number, number, number | null][]>
+    since: number | null
+  }
+  org: { org: string; weeks: { week: number; merged: number; merged_claude: number }[] }
+  filters: { projects: string[]; accounts: { n: number; email: string | null; role: string | null }[] }
+  health: { rows: Record<string, number>; first_message: number | null; first_prompt: number | null; db_bytes: number | null }
+  status: Record<string, TaskStatus>
+  query_ms: number
+}
+
+/** The server is ours, but the payload still crosses a boundary: check the parts every view reads. */
+export function isDashboard(v: unknown): v is Dashboard {
+  if (typeof v !== "object" || v === null) return false
+  const d = v as Record<string, unknown>
+  return Array.isArray(d.x) && typeof d.kpis === "object" && typeof d.series === "object"
+    && typeof d.breakdowns === "object" && typeof d.tables === "object" && typeof d.seats === "object"
+}

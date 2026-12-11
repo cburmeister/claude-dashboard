@@ -1,0 +1,103 @@
+import { useCallback, useEffect, useRef, useState } from "react"
+import { isDashboard, RANGES, type Dashboard, type Range } from "./types"
+
+export type Filters = { range: Range; account: string; project: string }
+
+const FETCH_TIMEOUT_MS = 20_000
+const REFRESH_MS = 30_000
+const REFETCH_ON_SHOW_MS = 15_000
+
+function readFilters(): Filters {
+  const p = new URLSearchParams(location.search)
+  const range = p.get("range")
+  return {
+    range: RANGES.includes(range as Range) ? (range as Range) : "7d",
+    account: p.get("account") ?? "",
+    project: p.get("project") ?? "",
+  }
+}
+
+function query(f: Filters) {
+  const q = new URLSearchParams({ range: f.range })
+  if (f.account) q.set("account", f.account)
+  if (f.project) q.set("project", f.project)
+  return q
+}
+
+function writeFilters(f: Filters) {
+  const q = query(f)
+  if (f.range === "7d") q.delete("range")
+  history.replaceState(null, "", (q.size ? "?" + q : location.pathname) + location.hash)
+}
+
+/**
+ * Fetches /api/dashboard for the filters, then every 30 s while the tab is visible.
+ * A refresh keeps the last answer on screen; `loading` is true only while new filters are pending.
+ */
+export function useDashboard() {
+  const [filters, setFilters] = useState(readFilters)
+  const [result, setResult] = useState<{ data: Dashboard; key: string; at: number } | null>(null)
+  const [failing, setFailing] = useState(false)
+  const inflight = useRef<AbortController | null>(null)
+  const latest = useRef(filters)
+  const fetchedAt = useRef(0)
+
+  const load = useCallback(async (f: Filters) => {
+    inflight.current?.abort()
+    const ctrl = new AbortController()
+    inflight.current = ctrl
+    const q = query(f)
+    try {
+      const res = await fetch("/api/dashboard?" + q, { signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(FETCH_TIMEOUT_MS)]) })
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const body: unknown = await res.json()
+      if (!isDashboard(body)) throw new Error("unexpected response shape")
+      fetchedAt.current = Date.now()
+      setResult({ data: body, key: q.toString(), at: fetchedAt.current })
+      setFailing(false)
+    } catch (e) {
+      if (ctrl.signal.aborted) return
+      setFailing(true)
+      console.warn("dashboard fetch failed", { query: q.toString(), error: e instanceof Error ? e.message : String(e) })
+    }
+  }, [])
+
+  useEffect(() => {
+    latest.current = filters
+    writeFilters(filters)
+    load(filters)
+  }, [filters, load])
+
+  useEffect(() => {
+    const tick = setInterval(() => !document.hidden && load(latest.current), REFRESH_MS)
+    const onShow = () => !document.hidden && Date.now() - fetchedAt.current > REFETCH_ON_SHOW_MS && load(latest.current)
+    document.addEventListener("visibilitychange", onShow)
+    return () => {
+      clearInterval(tick)
+      document.removeEventListener("visibilitychange", onShow)
+    }
+  }, [load])
+
+  const setFilter = useCallback(<K extends keyof Filters>(key: K, value: Filters[K]) => {
+    setFilters(f => ({ ...f, [key]: value }))
+  }, [])
+
+  return {
+    data: result?.data ?? null,
+    fetchedAt: result?.at ?? 0,
+    loading: result != null && result.key !== query(filters).toString() && !failing,
+    filters,
+    setFilter,
+    failing,
+  }
+}
+
+/** Re-renders on an interval, for "updated 5s ago" text and countdowns. */
+export function useNow(intervalMs = 1000) {
+  const [now, setNow] = useState(Date.now)
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), intervalMs)
+    return () => clearInterval(t)
+  }, [intervalMs])
+  return now
+}

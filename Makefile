@@ -6,9 +6,22 @@ PLIST = $(HOME)/Library/LaunchAgents/$(LABEL).plist
 LOG = $(HOME)/Library/Logs/claude-dashboard.log
 URL = http://127.0.0.1:$(shell $(PYTHON) -c "from claude_dashboard import config; print(config.PORT)")
 
-.PHONY: run ingest test install uninstall restart logs open
+.PHONY: run ingest test install uninstall restart logs open web dev lint
 
-run:  ## serve in the foreground
+web: frontend/node_modules  ## build the page into web/
+	cd frontend && npm run build
+
+frontend/node_modules: frontend/package-lock.json
+	cd frontend && npm ci
+	touch $@
+
+dev:  ## the page with hot reload on :5173, against the dashboard running on :7878
+	cd frontend && npm run dev
+
+lint: frontend/node_modules  ## type-check and lint the page
+	cd frontend && npm run lint
+
+run: web  ## serve in the foreground
 	$(PYTHON) -m claude_dashboard serve
 
 ingest:  ## one collection pass, then exit
@@ -17,7 +30,7 @@ ingest:  ## one collection pass, then exit
 test:
 	$(PYTHON) -m unittest discover -s tests
 
-install:  ## run at login as a launchd agent
+install: web  ## run at login as a launchd agent
 	mkdir -p $(HOME)/Library/LaunchAgents $(HOME)/Library/Logs
 	sed -e "s|@LABEL@|$(LABEL)|" -e "s|@PYTHON@|$(PYTHON_BIN)|" -e "s|@ROOT@|$(CURDIR)|" \
 	    -e "s|@LOG@|$(LOG)|" -e "s|@HOME@|$(HOME)|" launchd/claude-dashboard.plist.in > $(PLIST)
