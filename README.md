@@ -17,12 +17,11 @@ Or `make run` to serve in the foreground.
 ## What it shows
 
 Every panel follows one filter row: time range (24h, 7d, 30d, 90d, 1y), seat
-(account), and project. Each tile compares with the period before: the
-change is green when it moved the better way and red when it moved the worse
-way, for the tiles where one way is better. A sidebar on the left (it
-collapses, and on a phone it slides out) jumps between sections and marks the
-one in view. The theme switch in the top bar follows the system, or stays
-light or dark once you pick one; the browser remembers the choice.
+(account), and project; the project picker filters as you type. Each tile
+compares with the period before. A sidebar on the left (it collapses, and on
+a phone it slides out) jumps between sections and marks the one in view. The
+top bar also switches the theme (system, light or dark) and the shadcn style
+(Nova, Vega, Maia, Lyra, Mira, Luma, Sera, Rhea); the browser remembers both.
 
 | Section | Panels |
 |---|---|

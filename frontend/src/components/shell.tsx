@@ -1,16 +1,18 @@
 import { useEffect, useState, type ReactNode } from "react"
-import { Activity, Coins, FileText, GitPullRequest, Gauge, LayoutDashboard, Monitor, Moon, RefreshCw, SquareTerminal, Sun } from "lucide-react"
+import { Activity, Coins, FileText, GitPullRequest, Gauge, LayoutDashboard, Monitor, Moon, Palette, RefreshCw, SquareTerminal, Sun } from "lucide-react"
 import { cn } from "@/lib/utils"
 import {
   Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader,
   SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarRail, SidebarTrigger,
 } from "@/components/ui/sidebar"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList, ComboboxTrigger, ComboboxValue } from "@/components/ui/combobox"
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { fmt, scopeText } from "@/lib/format"
 import { useTheme, type ThemeChoice } from "@/lib/theme"
+import { UI_STYLES, useUiStyle, type UiStyle } from "@/lib/ui-style"
 import { REFRESH_MODES, refreshEvery, useNow, type Filters, type RefreshMode } from "@/lib/use-dashboard"
 import { SectionBoundary } from "@/components/section-boundary"
 import { RANGES, type Dashboard, type Range } from "@/lib/types"
@@ -72,6 +74,29 @@ function ThemeSwitch() {
         </ToggleGroupItem>
       ))}
     </ToggleGroup>
+  )
+}
+
+function StyleSwitch() {
+  const { style, setStyle } = useUiStyle()
+  const items = UI_STYLES.map(s => ({ value: s.value, label: s.label }))
+  return (
+    <Select items={items} value={style} onValueChange={v => v && setStyle(v as UiStyle)}>
+      <SelectTrigger aria-label="shadcn style" title="shadcn style" size="sm" className="h-8 gap-1.5 bg-card">
+        <Palette className="size-3.5 text-muted-foreground" />
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent alignItemWithTrigger={false} align="end" className={MENU}>
+        {UI_STYLES.map(s => (
+          <SelectItem key={s.value} value={s.value}>
+            <span className="flex w-full items-baseline justify-between gap-4">
+              <span>{s.label}</span>
+              <span className="text-xs text-muted-foreground">{s.note}</span>
+            </span>
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
   )
 }
 
@@ -140,13 +165,15 @@ function RefreshControl({ mode, setMode, refresh, refreshing }: {
         <SelectTrigger aria-label="Refresh" size="sm" className="h-7 border-transparent bg-transparent px-2 text-xs text-muted-foreground shadow-none hover:bg-accent hover:text-foreground dark:bg-transparent dark:hover:bg-accent">
           <SelectValue />
         </SelectTrigger>
-        <SelectContent>
+        <SelectContent alignItemWithTrigger={false} align="start" className={MENU}>
           {items.map(it => <SelectItem key={it.value} value={it.value}>{it.label}</SelectItem>)}
         </SelectContent>
       </Select>
     </span>
   )
 }
+
+const MENU = "w-auto min-w-(--anchor-width) max-w-[min(24rem,calc(100vw-2rem))] outline-none"
 
 function FilterSelect({ label, value, onChange, items }: {
   label: string
@@ -157,13 +184,41 @@ function FilterSelect({ label, value, onChange, items }: {
   const all = [{ value: ALL, label: `All ${label.toLowerCase()}s` }, ...items]
   return (
     <Select items={all} value={value || ALL} onValueChange={v => onChange(!v || v === ALL ? "" : String(v))}>
-      <SelectTrigger aria-label={label} size="sm" className="h-8 max-w-60 min-w-0 flex-1 bg-card sm:flex-none">
+      <SelectTrigger aria-label={label} size="sm" className="h-8 max-w-none min-w-0 flex-1 basis-[calc(50%-0.25rem)] bg-card sm:max-w-60 sm:flex-none sm:basis-auto">
         <SelectValue />
       </SelectTrigger>
-      <SelectContent>
+      <SelectContent alignItemWithTrigger={false} align="end" className={MENU}>
         {all.map(it => <SelectItem key={it.value} value={it.value}>{it.label}</SelectItem>)}
       </SelectContent>
     </Select>
+  )
+}
+
+type Option = { value: string; label: string }
+
+/** Projects run to dozens, so the picker filters as you type. */
+function ProjectPicker({ value, onChange, projects }: { value: string; onChange: (v: string) => void; projects: string[] }) {
+  const items: Option[] = [{ value: ALL, label: "All projects" }, ...projects.map(p => ({ value: p, label: p }))]
+  const selected = items.find(i => i.value === (value || ALL)) ?? items[0]
+  return (
+    <Combobox items={items} value={selected} onValueChange={(v: Option | null) => onChange(!v || v.value === ALL ? "" : v.value)}
+      isItemEqualToValue={(a: Option, b: Option) => a.value === b.value}>
+      <ComboboxTrigger aria-label="Project"
+        render={<Button variant="outline" size="sm" className="h-8 max-w-none min-w-0 flex-1 basis-[calc(50%-0.25rem)] justify-between gap-1.5 bg-card px-2.5 font-normal sm:max-w-60 sm:flex-none sm:basis-auto dark:bg-input/30" />}>
+        <span className="truncate"><ComboboxValue /></span>
+      </ComboboxTrigger>
+      <ComboboxContent align="end" className="w-72 min-w-(--anchor-width) max-w-[calc(100vw-2rem)] outline-none">
+        <ComboboxInput showTrigger={false} placeholder="Search projects" aria-label="Search projects" />
+        <ComboboxEmpty>No project matches.</ComboboxEmpty>
+        <ComboboxList>
+          {(it: Option) => (
+            <ComboboxItem key={it.value} value={it} title={it.label}>
+              <span className="truncate">{it.label}</span>
+            </ComboboxItem>
+          )}
+        </ComboboxList>
+      </ComboboxContent>
+    </Combobox>
   )
 }
 
@@ -197,8 +252,8 @@ export function Topbar({ d, filters, setFilter, fetchedAt, failing, mode, setRef
         </ToggleGroup>
         <FilterSelect label="Seat" value={filters.account} onChange={v => setFilter("account", v)}
           items={(d?.filters.accounts ?? []).map(a => ({ value: String(a.n), label: seatName(a.n) }))} />
-        <FilterSelect label="Project" value={filters.project} onChange={v => setFilter("project", v)}
-          items={(d?.filters.projects ?? []).map(p => ({ value: p, label: p }))} />
+        <ProjectPicker value={filters.project} onChange={v => setFilter("project", v)} projects={d?.filters.projects ?? []} />
+        <StyleSwitch />
         <ThemeSwitch />
       </div>
     </header>

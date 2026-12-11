@@ -13,6 +13,7 @@ serves as static files.
 | Part | Choice |
 |---|---|
 | Components | shadcn/ui, style `base-nova`, on Base UI. The generated components are in `src/components/ui` and are ours to edit. |
+| Style switch | The top bar previews the other shadcn styles live (`src/lib/ui-style.ts`, the end of `src/index.css`): each style's card and button corners, card spacing, shadows and type, taken from its registry classes and applied through the components' `data-slot` attributes and `--radius`. It does not regenerate the components; `npx shadcn init --preset <name> -b base --force` then `npx shadcn add <components> --overwrite` does. |
 | Charts | Recharts, through shadcn's `ChartContainer`, so series colors are CSS variables and follow the theme with no redraw |
 | Styling | Tailwind CSS 4; the tokens are CSS variables in `src/index.css` |
 | Build | Vite 8 and TypeScript 7; `oxlint` for lint |
@@ -43,10 +44,9 @@ sets it before first paint, so the page never flashes the wrong theme.
   never follows rank. In light mode four slots are under 3:1 on white, so
   every chart has a legend and a table view.
 - **Status** `good`, `warning`, `critical` always come with a shape (circle,
-  triangle, square) and a word. `good-ink` and `bad-ink` are their text
-  steps: a tile's change is green or red only where one direction is better
-  (cost, cache hit rate, agent time, PRs, time to merge, reviews, artifacts),
-  with an arrow and, for screen readers, the word better or worse.
+  triangle, square) and a word. A tile's change against the previous period
+  stays in ink: more spend or fewer reviews is not good or bad by itself. Its
+  hover text says which way is better where one is.
 - **Link** is a darker blue than `chart-1`, for text contrast.
 
 ## Type

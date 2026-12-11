@@ -49,21 +49,15 @@ const GROUPS: { title: string; tiles: Tile[] }[] = [
 function delta(t: Tile, cur: number | null, prev: number | null, words: string): Delta {
   if (cur == null || prev == null) return null
   const title = `Previous ${words}: ${t.f(prev)}${t.better ? ` · ${t.better === "up" ? "higher" : "lower"} is better` : ""}`
-  const tone = (dir: "up" | "down", text: string) =>
-    !t.better || text === "0%" || text === "0.0 pts" ? "neutral" : dir === t.better ? "good" : "bad"
   if (t.points) {
     const diff = (cur - prev) * 100
-    const dir = diff >= 0 ? "up" : "down"
-    const text = `${Math.abs(diff).toFixed(1)} pts`
-    return { dir, text, title, tone: tone(dir, text) }
+    return { dir: diff >= 0 ? "up" : "down", text: `${Math.abs(diff).toFixed(1)} pts`, title }
   }
   if (prev > 0) {
     const ch = (cur - prev) / prev
-    const dir = ch >= 0 ? "up" : "down"
-    const text = `${Math.abs(ch * 100).toFixed(0)}%`
-    return { dir, text, title, tone: tone(dir, text) }
+    return { dir: ch >= 0 ? "up" : "down", text: `${Math.abs(ch * 100).toFixed(0)}%`, title }
   }
-  return cur > 0 ? { dir: "new", text: "new", title, tone: "neutral" } : null
+  return cur > 0 ? { dir: "new", text: "new", title } : null
 }
 
 export function Overview({ d }: { d: Dashboard | null }) {

@@ -143,7 +143,7 @@ function SpendPace({ d }: { d: Dashboard }) {
           <span className="flex items-baseline gap-2">
             <span className="text-[1.75rem] leading-tight font-semibold tracking-tight">{fmt.usd(curTotal)}</span>
             {ch != null && <span className="text-xs"><DeltaBadge delta={{ dir: ch >= 0 ? "up" : "down", text: `${Math.abs(ch * 100).toFixed(0)}%`,
-              title: `At the same point last range: ${fmt.usd(prevAtSamePoint)} · lower is better`, tone: Math.abs(ch) < 0.005 ? "neutral" : ch > 0 ? "bad" : "good" }} /></span>}
+              title: `At the same point last range: ${fmt.usd(prevAtSamePoint)}` }} /></span>}
           </span>
         </div>
         {prevTotal != null && (

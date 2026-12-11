@@ -29,8 +29,6 @@
   --color-good: var(--good);
   --color-warning: var(--warning);
   --color-critical: var(--critical);
-  --color-good-ink: var(--good-ink);
-  --color-bad-ink: var(--bad-ink);
   --color-track: var(--track);
   --color-link: var(--link);
   --color-ring: var(--ring);
@@ -119,8 +117,6 @@
   --good: #0aac23;
   --warning: #fbb315;
   --critical: #dc3c3d;
-  --good-ink: oklch(0.5 0.14 150);
-  --bad-ink: oklch(0.53 0.19 27);
 }
 
 .dark {
@@ -166,8 +162,6 @@
   --seq-5: #338ced;
   --seq-6: #6aabf1;
   --seq-7: #9dc8f7;
-  --good-ink: oklch(0.78 0.16 150);
-  --bad-ink: oklch(0.74 0.15 25);
 }
 
 @property --fade-l { syntax: "<length>"; inherits: false; initial-value: 0px; }
@@ -221,4 +215,59 @@
 
 @utility numeric {
   font-variant-numeric: tabular-nums;
+}
+
+/* shadcn styles, from each style's registry card and button classes. Unlayered, so they
+   override the base-nova utilities in the generated components. --radius drives every
+   rounded-* utility; cards and buttons get the style's own corner, spacing and shadow. */
+:root {
+  --sh-xs: 0 1px 2px oklch(0.2 0.02 275 / 0.06);
+  --sh-sm: 0 1px 3px oklch(0.2 0.02 275 / 0.08), 0 1px 2px -1px oklch(0.2 0.02 275 / 0.08);
+  --sh-md: 0 4px 12px -2px oklch(0.2 0.02 275 / 0.1), 0 2px 4px -2px oklch(0.2 0.02 275 / 0.08);
+}
+.dark {
+  --sh-xs: none;
+  --sh-sm: 0 1px 3px oklch(0 0 0 / 0.3);
+  --sh-md: 0 6px 18px -4px oklch(0 0 0 / 0.45);
+}
+[data-ui-style="vega"] {
+  --radius: 0.625rem;
+  --shadow-card: var(--sh-xs);
+  & [data-slot="card"] { --card-spacing: calc(var(--spacing) * 6); }
+  & :is([data-slot="button"], [data-slot="select-trigger"], [data-slot="combobox-trigger"]) { border-radius: calc(var(--radius) * 0.8); }
+}
+[data-ui-style="maia"] {
+  --radius: 0.875rem;
+  & [data-slot="card"] { --card-spacing: calc(var(--spacing) * 6); border-radius: calc(var(--radius) * 1.8); }
+  & :is([data-slot="button"], [data-slot="select-trigger"], [data-slot="combobox-trigger"]) { border-radius: 9999px; }
+}
+[data-ui-style="lyra"] {
+  --radius: 0rem;
+  & [data-slot="card"] { font-size: 0.75rem; line-height: 1.625; }
+  & [data-slot="button"], & [data-slot="select-trigger"] { font-size: 0.75rem; }
+}
+[data-ui-style="mira"] {
+  --radius: 0.5rem;
+  & [data-slot="card"] { font-size: 0.75rem; line-height: 1.625; border-radius: var(--radius); }
+  & :is([data-slot="button"], [data-slot="select-trigger"], [data-slot="combobox-trigger"]) { border-radius: calc(var(--radius) * 0.8); }
+  & [data-slot="button"], & [data-slot="select-trigger"] { font-size: 0.75rem; }
+  & [data-slot="button"][data-size="sm"], & [data-slot="select-trigger"][data-size="sm"] { height: 1.75rem; }
+}
+[data-ui-style="luma"] {
+  --radius: 1rem;
+  --shadow-card: var(--sh-md);
+  & [data-slot="card"] { --card-spacing: calc(var(--spacing) * 6); border-radius: 1.75rem; --tw-ring-color: color-mix(in oklab, var(--foreground) 5%, transparent); }
+  & :is([data-slot="button"], [data-slot="select-trigger"], [data-slot="combobox-trigger"]) { border-radius: 9999px; }
+}
+[data-ui-style="sera"] {
+  --radius: 0rem;
+  --shadow-card: var(--sh-sm);
+  & [data-slot="card"] { --card-spacing: calc(var(--spacing) * 8); --tw-ring-color: color-mix(in oklab, var(--foreground) 5%, transparent); }
+  & [data-slot="button"], & [data-slot="toggle-group-item"] { text-transform: uppercase; letter-spacing: 0.1em; font-weight: 600; font-size: 0.6875rem; }
+}
+[data-ui-style="rhea"] {
+  --radius: 0.875rem;
+  --shadow-card: var(--sh-sm);
+  & [data-slot="card"] { --card-spacing: calc(var(--spacing) * 5); border-radius: min(calc(var(--radius) * 2.6), 24px); --tw-ring-color: color-mix(in oklab, var(--foreground) 5%, transparent); }
+  & :is([data-slot="button"], [data-slot="select-trigger"], [data-slot="combobox-trigger"]) { border-radius: calc(var(--radius) * 1.8); }
 }

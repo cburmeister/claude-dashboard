@@ -1,7 +1,6 @@
 import { ArrowDownRight, ArrowUpRight } from "lucide-react"
 import { useId } from "react"
 import { Area, AreaChart, ResponsiveContainer, YAxis } from "recharts"
-import { cn } from "@/lib/utils"
 
 /** A trend line for a stat tile: a smooth line over a fading wash, the latest point marked, no axes. */
 export function Sparkline({ values, zero = true }: { values: (number | null)[]; zero?: boolean }) {
@@ -30,20 +29,16 @@ export function Sparkline({ values, zero = true }: { values: (number | null)[]; 
   )
 }
 
-export type Delta = { dir: "up" | "down" | "new"; text: string; title: string; tone: "good" | "bad" | "neutral" } | null
+export type Delta = { dir: "up" | "down" | "new"; text: string; title: string } | null
 
-/** Change against the previous period: green when it moved the better way, red when the worse way, ink when neither is better. */
+/** Change against the previous period, in ink: whether it is good news depends on the reader. */
 export function DeltaBadge({ delta }: { delta: Delta }) {
   if (!delta) return null
   const Icon = delta.dir === "up" ? ArrowUpRight : delta.dir === "down" ? ArrowDownRight : null
   return (
-    <span title={delta.title}
-      className={cn("numeric inline-flex items-center gap-0.5 rounded-[5px] font-semibold",
-        delta.tone === "good" && "bg-good/12 px-1 text-good-ink",
-        delta.tone === "bad" && "bg-critical/12 px-1 text-bad-ink",
-        delta.tone === "neutral" && "text-foreground")}>
+    <span title={delta.title} className="numeric inline-flex items-center gap-0.5 font-semibold text-foreground">
       {Icon && <Icon className="size-3.5" aria-hidden />}
-      {Icon && <span className="sr-only">{delta.dir === "up" ? "up" : "down"}{delta.tone === "good" ? ", better" : delta.tone === "bad" ? ", worse" : ""}</span>}
+      {Icon && <span className="sr-only">{delta.dir === "up" ? "up" : "down"}</span>}
       {delta.text}
     </span>
   )
