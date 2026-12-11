@@ -102,8 +102,11 @@ class ApiHelpersTest(unittest.TestCase):
         self.assertEqual((len(starts), unit), (30, "day"))
         self.assertEqual(datetime.fromtimestamp(starts[-1] / 1000), datetime(2026, 12, 11))
         self.assertEqual(datetime.fromtimestamp(end / 1000), datetime(2026, 12, 12))
-        starts, _, _, _ = api.buckets("7d", now=datetime(2026, 12, 11, 16, 5))
-        self.assertEqual(datetime.fromtimestamp(starts[-1] / 1000), datetime(2026, 12, 11, 15))
+        starts, _, unit, _ = api.buckets("7d", now=datetime(2026, 12, 11, 16, 5))
+        self.assertEqual((len(starts), unit), (7, "day"))
+        self.assertEqual(datetime.fromtimestamp(starts[-1] / 1000), datetime(2026, 12, 11))
+        starts, _, _, _ = api.buckets("24h", now=datetime(2026, 12, 11, 16, 5))
+        self.assertEqual(datetime.fromtimestamp(starts[-1] / 1000), datetime(2026, 12, 11, 16))
 
     def test_histogram_and_names(self):
         self.assertEqual([b["n"] for b in api.histogram([0.5, 2, 30, 200])], [1, 1, 0, 1, 0, 1])

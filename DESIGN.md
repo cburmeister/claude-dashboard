@@ -25,12 +25,15 @@ the dashboard on 7878. `make lint` type-checks and lints.
 ## Tokens
 
 All tokens are in `src/index.css`: `:root` for light, `.dark` for dark. The
-theme switch in the sidebar sets the `dark` class. A script in `index.html`
+theme switch in the top bar sets the `dark` class. A script in `index.html`
 sets it before first paint, so the page never flashes the wrong theme.
 
 - **Neutrals** are cool graphite (OKLCH hue 275), mapped onto shadcn's roles:
   `background`, `card`, `popover`, `muted`, `accent`, `border`, `input`.
-  `track` is the empty part of a meter or bar.
+  `track` is the empty part of a meter or bar. Three surfaces stack and stay
+  apart in both themes: the page (`background`, grey in light, darkest in
+  dark), the top bar (`header`), and cards (`card`, white in light with a soft
+  shadow, lifted in dark).
 - **Sidebar** is ink with a violet cast (hue 288). It is dark in both themes.
 - **Ring** is clay, from the brand mark: focus rings and the current
   section's icon. It is never used for data.
@@ -40,7 +43,10 @@ sets it before first paint, so the page never flashes the wrong theme.
   never follows rank. In light mode four slots are under 3:1 on white, so
   every chart has a legend and a table view.
 - **Status** `good`, `warning`, `critical` always come with a shape (circle,
-  triangle, square) and a word.
+  triangle, square) and a word. `good-ink` and `bad-ink` are their text
+  steps: a tile's change is green or red only where one direction is better
+  (cost, cache hit rate, agent time, PRs, time to merge, reviews, artifacts),
+  with an arrow and, for screen readers, the word better or worse.
 - **Link** is a darker blue than `chart-1`, for text contrast.
 
 ## Type
@@ -68,6 +74,8 @@ buckets share a crosshair.
 
 | Concept | What it answers |
 |---|---|
+| Stat tile | A value, its change against the previous period, and a smooth sparkline with the latest point marked |
+| Spend pace | Running cost by day, this range against the same days one range earlier: the gap is how much faster or slower spend is going |
 | Spend by model | Each model's total in the header; select one to put it on the baseline in its color, with every other model folded into one gray stack above it |
 | Pace meter | A quota bar with notches at 70% and 90%, a dashed mark for how much of the window has gone, and a forecast: use at reset, or when the limit runs out first |
 | Cache hit rate | The hit rate per period on a zoomed scale, against the whole range as a dashed line, so a dip stands out |
@@ -80,7 +88,10 @@ buckets share a crosshair.
 ## Layout
 
 - Desktop: the sidebar (16rem, collapsible to icons), a sticky top bar with
-  the filters, and sections of cards with 16px gaps, 40px apart.
+  the freshness, the refresh setting, the filters and the theme switch, and
+  sections of cards with 16px gaps, 40px apart.
+- Time buckets are hours for 24h, days for 7d, 30d and 90d, and weeks for 1y,
+  so a bar chart holds at most about 90 bars and a 7-day view reads as 7.
 - Below 768px the sidebar is a slide-out sheet. Below 640px the filters take
   the full width.
 - Cards have a hairline border and no shadow. Only overlays (tooltips,

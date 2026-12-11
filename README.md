@@ -17,17 +17,18 @@ Or `make run` to serve in the foreground.
 ## What it shows
 
 Every panel follows one filter row: time range (24h, 7d, 30d, 90d, 1y), seat
-(account), and project. Each tile compares with the period before. A rail on
-the left (it collapses, and on a phone it slides out) jumps between sections
-and marks the one in view. The theme follows
-the system, or stays light or dark once you pick one; the browser remembers
-the choice.
+(account), and project. Each tile compares with the period before: the
+change is green when it moved the better way and red when it moved the worse
+way, for the tiles where one way is better. A sidebar on the left (it
+collapses, and on a phone it slides out) jumps between sections and marks the
+one in view. The theme switch in the top bar follows the system, or stays
+light or dark once you pick one; the browser remembers the choice.
 
 | Section | Panels |
 |---|---|
 | Overview | Three groups of tiles. Spend: API-equivalent cost, tokens, output tokens, cache hit rate. Work: sessions, prompts, agent working time, tool calls and failures. Shipping: PRs merged, median time to merge, reviews given, artifact publishes |
 | Seats | Per account: each limit with a dashed mark for how much of its window has gone and a forecast at this pace (use at reset, or when the limit runs out first); extra usage spent; the history of each limit and of extra usage |
-| Tokens and cost | Spend by model, as cost or output tokens, with each model's total (select one to set it against the rest); a model table; the cache hit rate per period against the whole range |
+| Tokens and cost | Spend pace: running cost by day against the same days one range earlier; spend by model, as cost or output tokens, with each model's total (select one to set it against the rest); a model table; the cache hit rate per period against the whole range |
 | Activity | Active sessions, prompts and slash commands, and agent working time in one chart; projects; a weekday-by-hour prompt heatmap with row and column totals; recent sessions (select a session to copy `claude --resume <id>`) |
 | Tools | Tool calls (main thread and subagents), top tools with the failed share of each, shell commands, skills, MCP servers with failures, subagent types |
 | Pull requests | PRs merged (with and without the Claude Code line), time to merge (one dot per PR, log scale, a median line), the Claude Code share of the org's merged PRs per week, the spread of merge times, reviews given, my open PRs, PRs merged in the range |
@@ -100,8 +101,10 @@ Optional, in `~/.config/claude-dashboard/config.json`. Environment variables
 - Tool results hold most of the transcript bytes. They are parsed only when
   they carry an error flag or an artifact link.
 - A dashboard request runs its queries in 50–350 ms. Answers are cached for
-  10 s per filter set, and gzipped to about 20 KB. The page refreshes every
-  30 s and pauses while its tab is hidden.
+  10 s per filter set, and gzipped to about 20 KB. By default the page
+  refreshes when you come back to its tab or window, at most once every 10 s.
+  The setting in the top bar switches it to every 30 s, 1 minute or 5 minutes
+  while the tab is visible, or to manual only; the browser remembers it.
 
 ## Layout
 

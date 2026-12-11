@@ -1,16 +1,17 @@
 import { useEffect, useState, type ReactNode } from "react"
-import { Activity, Coins, FileText, GitPullRequest, Gauge, LayoutDashboard, Monitor, Moon, SquareTerminal, Sun } from "lucide-react"
+import { Activity, Coins, FileText, GitPullRequest, Gauge, LayoutDashboard, Monitor, Moon, RefreshCw, SquareTerminal, Sun } from "lucide-react"
 import { cn } from "@/lib/utils"
 import {
-  Sidebar, SidebarContent, SidebarFooter, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader,
+  Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader,
   SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarRail, SidebarTrigger,
 } from "@/components/ui/sidebar"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
+import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { fmt, scopeText } from "@/lib/format"
 import { useTheme, type ThemeChoice } from "@/lib/theme"
-import { useNow, type Filters } from "@/lib/use-dashboard"
+import { REFRESH_MODES, refreshEvery, useNow, type Filters, type RefreshMode } from "@/lib/use-dashboard"
 import { SectionBoundary } from "@/components/section-boundary"
 import { RANGES, type Dashboard, type Range } from "@/lib/types"
 
@@ -24,7 +25,7 @@ export const SECTIONS = [
   { id: "artifacts", label: "Artifacts", icon: FileText },
 ] as const
 
-const STALE_MS = 90_000
+const STALE_INTERVALS = 3
 const ALL = "all"
 
 /** The section crossing the upper part of the viewport. */
@@ -62,20 +63,18 @@ const THEMES: { value: ThemeChoice; label: string; icon: typeof Sun }[] = [
 function ThemeSwitch() {
   const { theme, setTheme } = useTheme()
   return (
-    <ToggleGroup aria-label="Theme" value={[theme]} spacing={0}
+    <ToggleGroup aria-label="Theme" value={[theme]} spacing={0} variant="outline" size="sm"
       onValueChange={(v, e) => v[0] && setTheme(v[0] as ThemeChoice, (e.event.target as Element | null)?.closest("button"))}
-      className="w-full rounded-lg bg-sidebar-accent/60 p-0.5 group-data-[collapsible=icon]:flex-col">
+      className="bg-card">
       {THEMES.map(t => (
-        <ToggleGroupItem key={t.value} value={t.value} aria-label={t.label} title={t.label}
-          className="h-7 flex-1 rounded-md! text-sidebar-muted hover:bg-sidebar-accent hover:text-sidebar-foreground data-pressed:bg-sidebar-accent data-pressed:text-sidebar-foreground">
-          <t.icon className="size-4" />
+        <ToggleGroupItem key={t.value} value={t.value} aria-label={t.label} title={t.label} className="px-2 text-muted-foreground aria-pressed:text-foreground">
+          <t.icon className="size-3.5" />
         </ToggleGroupItem>
       ))}
     </ToggleGroup>
   )
 }
 
-/** `ready` is true once the sections below the overview exist, so they can be observed. */
 export function AppSidebar({ ready }: { ready: boolean }) {
   const active = useActiveSection(ready)
   return (
@@ -105,22 +104,46 @@ export function AppSidebar({ ready }: { ready: boolean }) {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter className="px-3 pb-4">
-        <ThemeSwitch />
-      </SidebarFooter>
       <SidebarRail />
     </Sidebar>
   )
 }
 
-function Live({ fetchedAt, failing }: { fetchedAt: number; failing: boolean }) {
+/** How fresh the numbers are. Stale is only a warning when the page should be polling. */
+function Live({ fetchedAt, failing, mode }: { fetchedAt: number; failing: boolean; mode: RefreshMode }) {
   const now = useNow()
-  const state = failing ? "down" : !fetchedAt ? "wait" : now - fetchedAt > STALE_MS ? "stale" : "live"
+  const every = refreshEvery(mode)
+  const state = failing ? "down" : !fetchedAt ? "wait" : every && now - fetchedAt > STALE_INTERVALS * every ? "stale" : "live"
   return (
     <span className="numeric inline-flex items-center gap-1.5 text-xs whitespace-nowrap text-muted-foreground">
       <i aria-hidden className={cn("size-[7px]", state === "down" ? "rounded-[1.5px] bg-critical" : "rounded-full",
         state === "live" && "bg-good", state === "stale" && "bg-warning", state === "wait" && "bg-muted-foreground/50")} />
-      {state === "down" ? "Server unreachable, retrying" : fetchedAt ? `Updated ${fmt.ago(fetchedAt)}` : "Connecting"}
+      {state === "down" ? "Server unreachable" : fetchedAt ? `Updated ${fmt.ago(fetchedAt)}` : "Connecting"}
+    </span>
+  )
+}
+
+function RefreshControl({ mode, setMode, refresh, refreshing }: {
+  mode: RefreshMode
+  setMode: (m: RefreshMode) => void
+  refresh: () => void
+  refreshing: boolean
+}) {
+  const items = REFRESH_MODES.map(m => ({ value: m.value, label: m.label }))
+  return (
+    <span className="inline-flex items-center">
+      <Button variant="ghost" size="icon-sm" aria-label="Refresh now" title="Refresh now" onClick={refresh} disabled={refreshing}
+        className="text-muted-foreground hover:text-foreground">
+        <RefreshCw className={cn("size-3.5", refreshing && "animate-spin motion-reduce:animate-none")} />
+      </Button>
+      <Select items={items} value={mode} onValueChange={v => v && setMode(v as RefreshMode)}>
+        <SelectTrigger aria-label="Refresh" size="sm" className="h-7 border-transparent bg-transparent px-2 text-xs text-muted-foreground shadow-none hover:bg-accent hover:text-foreground dark:bg-transparent dark:hover:bg-accent">
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          {items.map(it => <SelectItem key={it.value} value={it.value}>{it.label}</SelectItem>)}
+        </SelectContent>
+      </Select>
     </span>
   )
 }
@@ -144,21 +167,28 @@ function FilterSelect({ label, value, onChange, items }: {
   )
 }
 
-export function Topbar({ d, filters, setFilter, fetchedAt, failing }: {
+export function Topbar({ d, filters, setFilter, fetchedAt, failing, mode, setRefreshMode, refresh, refreshing }: {
   d: Dashboard | null
   filters: Filters
   setFilter: <K extends keyof Filters>(k: K, v: Filters[K]) => void
   fetchedAt: number
   failing: boolean
+  mode: RefreshMode
+  setRefreshMode: (m: RefreshMode) => void
+  refresh: () => void
+  refreshing: boolean
 }) {
   const seatName = (n: number) => (n === 1 ? "Seat 1 · home" : `Seat ${n}`)
   return (
-    <header className="sticky top-0 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 border-b bg-background/95 px-4 py-3 backdrop-blur-sm supports-[backdrop-filter]:bg-background/80 md:px-8">
-      <div className="flex min-w-0 items-center gap-3">
+    <header className="sticky top-0 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 border-b bg-header px-4 py-3 shadow-[0_1px_3px_oklch(0.2_0.02_275/0.06)] backdrop-blur-md md:px-8">
+      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
         <SidebarTrigger className="-ml-1" />
         <Separator orientation="vertical" className="h-4" />
         <span className="text-[15px] font-semibold tracking-tight whitespace-nowrap">{d ? scopeText(d) : "Last 7 days"}</span>
-        <Live fetchedAt={fetchedAt} failing={failing} />
+        <span className="inline-flex items-center gap-1">
+          <Live fetchedAt={fetchedAt} failing={failing} mode={mode} />
+          <RefreshControl mode={mode} setMode={setRefreshMode} refresh={refresh} refreshing={refreshing} />
+        </span>
       </div>
       <div className="ml-auto flex w-full flex-wrap items-center gap-2 sm:w-auto">
         <ToggleGroup variant="outline" size="sm" spacing={0} aria-label="Time range" value={[filters.range]}
@@ -169,6 +199,7 @@ export function Topbar({ d, filters, setFilter, fetchedAt, failing }: {
           items={(d?.filters.accounts ?? []).map(a => ({ value: String(a.n), label: seatName(a.n) }))} />
         <FilterSelect label="Project" value={filters.project} onChange={v => setFilter("project", v)}
           items={(d?.filters.projects ?? []).map(p => ({ value: p, label: p }))} />
+        <ThemeSwitch />
       </div>
     </header>
   )

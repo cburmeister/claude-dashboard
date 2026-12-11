@@ -10,6 +10,8 @@ type Tile = {
   label: string
   f: (v: number | null) => string
   points?: boolean
+  /** The direction that is good news, when there is one. */
+  better?: "up" | "down"
   sub?: (k: Kpis) => string
   spark: (d: Dashboard) => (number | null)[]
 }
@@ -18,10 +20,10 @@ const GROUPS: { title: string; tiles: Tile[] }[] = [
   {
     title: "Spend",
     tiles: [
-      { key: "cost", label: "API-equivalent cost", f: fmt.usd, spark: d => sumAt([...Object.values(d.series.cost_by_model), d.x.map(() => 0)]) },
+      { key: "cost", label: "API-equivalent cost", f: fmt.usd, better: "down", spark: d => sumAt([...Object.values(d.series.cost_by_model), d.x.map(() => 0)]) },
       { key: "tokens", label: "Tokens", f: fmt.compact, spark: d => sumAt([d.series.tokens.input, d.series.tokens.output, d.series.tokens.cache_read, d.series.tokens.cache_write]) },
       { key: "output", label: "Output tokens", f: fmt.compact, spark: d => d.series.tokens.output },
-      { key: "cache_hit", label: "Cache hit rate", f: v => fmt.pct(v, 1), points: true, spark: d => d.series.cache_hit },
+      { key: "cache_hit", label: "Cache hit rate", f: v => fmt.pct(v, 1), points: true, better: "up", spark: d => d.series.cache_hit },
     ],
   },
   {
@@ -29,33 +31,39 @@ const GROUPS: { title: string; tiles: Tile[] }[] = [
     tiles: [
       { key: "sessions", label: "Sessions", f: fmt.int, spark: d => d.series.sessions },
       { key: "prompts", label: "Prompts", f: fmt.int, spark: d => d.series.prompts },
-      { key: "busy_hours", label: "Agent working time", f: fmt.hours, spark: d => d.series.busy_hours },
+      { key: "busy_hours", label: "Agent working time", f: fmt.hours, better: "up", spark: d => d.series.busy_hours },
       { key: "tool_calls", label: "Tool calls", f: fmt.compact, sub: k => fmt.pct(k.tool_error_rate, 1) + " failed", spark: d => sumAt([d.series.tool_calls, d.series.subagent_tool_calls]) },
     ],
   },
   {
     title: "Shipping",
     tiles: [
-      { key: "prs_merged", label: "PRs merged", f: fmt.int, sub: k => `${k.prs_opened} opened`, spark: d => sumAt([d.series.prs_merged_claude, d.series.prs_merged_other]) },
-      { key: "ttm_median_h", label: "Median time to merge", f: fmt.hours, sub: k => "ready to merge " + fmt.hours(k.ready_to_merge_median_h), spark: d => d.series.ttm_median_h },
-      { key: "reviews_given", label: "Reviews given", f: fmt.int, sub: k => "first review on mine " + fmt.hours(k.first_review_median_h), spark: d => d.series.reviews_given },
-      { key: "artifacts", label: "Artifact publishes", f: fmt.int, sub: k => `${k.artifacts_distinct} artifacts`, spark: d => sumAt([d.series.artifacts_new, d.series.artifacts_updated]) },
+      { key: "prs_merged", label: "PRs merged", f: fmt.int, better: "up", sub: k => `${k.prs_opened} opened`, spark: d => sumAt([d.series.prs_merged_claude, d.series.prs_merged_other]) },
+      { key: "ttm_median_h", label: "Median time to merge", f: fmt.hours, better: "down", sub: k => "ready to merge " + fmt.hours(k.ready_to_merge_median_h), spark: d => d.series.ttm_median_h },
+      { key: "reviews_given", label: "Reviews given", f: fmt.int, better: "up", sub: k => "first review on mine " + fmt.hours(k.first_review_median_h), spark: d => d.series.reviews_given },
+      { key: "artifacts", label: "Artifact publishes", f: fmt.int, better: "up", sub: k => `${k.artifacts_distinct} artifacts`, spark: d => sumAt([d.series.artifacts_new, d.series.artifacts_updated]) },
     ],
   },
 ]
 
 function delta(t: Tile, cur: number | null, prev: number | null, words: string): Delta {
   if (cur == null || prev == null) return null
-  const title = `Previous ${words}: ${t.f(prev)}`
+  const title = `Previous ${words}: ${t.f(prev)}${t.better ? ` · ${t.better === "up" ? "higher" : "lower"} is better` : ""}`
+  const tone = (dir: "up" | "down", text: string) =>
+    !t.better || text === "0%" || text === "0.0 pts" ? "neutral" : dir === t.better ? "good" : "bad"
   if (t.points) {
     const diff = (cur - prev) * 100
-    return { dir: diff >= 0 ? "up" : "down", text: `${Math.abs(diff).toFixed(1)} pts`, title }
+    const dir = diff >= 0 ? "up" : "down"
+    const text = `${Math.abs(diff).toFixed(1)} pts`
+    return { dir, text, title, tone: tone(dir, text) }
   }
   if (prev > 0) {
     const ch = (cur - prev) / prev
-    return { dir: ch >= 0 ? "up" : "down", text: `${Math.abs(ch * 100).toFixed(0)}%`, title }
+    const dir = ch >= 0 ? "up" : "down"
+    const text = `${Math.abs(ch * 100).toFixed(0)}%`
+    return { dir, text, title, tone: tone(dir, text) }
   }
-  return cur > 0 ? { dir: "new", text: "new", title } : null
+  return cur > 0 ? { dir: "new", text: "new", title, tone: "neutral" } : null
 }
 
 export function Overview({ d }: { d: Dashboard | null }) {

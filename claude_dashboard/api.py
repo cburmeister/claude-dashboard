@@ -14,7 +14,7 @@ from . import config, seats
 RANGES = {
     # key: (span, bucket unit, bucket size in units)
     "24h": (timedelta(hours=24), "hour", 1),
-    "7d": (timedelta(days=7), "hour", 3),
+    "7d": (timedelta(days=7), "day", 1),
     "30d": (timedelta(days=30), "day", 1),
     "90d": (timedelta(days=90), "day", 1),
     "1y": (timedelta(days=364), "week", 1),
@@ -428,6 +428,14 @@ def filters(conn):
     return {"projects": projects, "accounts": accounts}
 
 
+def cost_by_bucket(conn, q, starts, end):
+    """Total API-equivalent cost per bucket."""
+    sf, sa = q.sessions()
+    rows = conn.execute(f"""SELECT ts / 3600000 h, sum(cost) FROM messages WHERE ts >= ? AND ts < ?{sf} GROUP BY h""",
+                        [starts[0], end] + sa)
+    return bucketize(rows, starts, end, 1)[0]
+
+
 def dashboard(conn, range_key="7d", account=None, project=None, status=None):
     range_key = range_key if range_key in RANGES else "7d"
     q = Q(account, project)
@@ -439,7 +447,9 @@ def dashboard(conn, range_key="7d", account=None, project=None, status=None):
     out = {
         "range": range_key, "unit": unit, "step": step, "x": starts, "end": end, "now": now, "start": a,
         "kpis": kpis(conn, q, a, now), "previous": kpis(conn, q, a - span, a),
-        "series": series(conn, q, starts, end),
+        "series": {**series(conn, q, starts, end),
+                   # The same buckets one range earlier, for the this-period-against-last comparison.
+                   "cost_previous": cost_by_bucket(conn, q, [t - (end - starts[0]) for t in starts], starts[0])},
         "breakdowns": breakdowns(conn, q, a, now),
         "tables": tables(conn, q, a, now),
         "seats": seat_section(conn, q, a, now),

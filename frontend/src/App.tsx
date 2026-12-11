@@ -38,7 +38,7 @@ function Body({ d }: { d: Dashboard }) {
 }
 
 export function App() {
-  const { data, filters, setFilter, fetchedAt, failing, loading } = useDashboard()
+  const { data, filters, setFilter, fetchedAt, failing, loading, mode, setRefreshMode, refresh, refreshing } = useDashboard()
   return (
     <TooltipProvider>
       <SidebarProvider>
@@ -47,7 +47,8 @@ export function App() {
         </a>
         <AppSidebar ready={data != null} />
         <SidebarInset className="min-w-0">
-          <Topbar d={data} filters={filters} setFilter={setFilter} fetchedAt={fetchedAt} failing={failing} />
+          <Topbar d={data} filters={filters} setFilter={setFilter} fetchedAt={fetchedAt} failing={failing}
+            mode={mode} setRefreshMode={setRefreshMode} refresh={refresh} refreshing={refreshing} />
           <main id="main" tabIndex={-1} aria-busy={loading}
             className="mx-auto w-full max-w-[1640px] px-4 pt-6 pb-10 outline-none transition-opacity duration-200 data-[busy=true]:opacity-75 md:px-8"
             data-busy={loading && !!data}>

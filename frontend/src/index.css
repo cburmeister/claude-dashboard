@@ -29,6 +29,8 @@
   --color-good: var(--good);
   --color-warning: var(--warning);
   --color-critical: var(--critical);
+  --color-good-ink: var(--good-ink);
+  --color-bad-ink: var(--bad-ink);
   --color-track: var(--track);
   --color-link: var(--link);
   --color-ring: var(--ring);
@@ -49,6 +51,7 @@
   --color-card: var(--card);
   --color-foreground: var(--foreground);
   --color-background: var(--background);
+  --color-header: var(--header);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -64,7 +67,9 @@
 :root {
   color-scheme: light;
   --radius: 0.75rem;
-  --background: oklch(0.972 0.004 275);
+  --background: oklch(0.955 0.006 275);
+  --header: oklch(1 0 0 / 0.9);
+  --shadow-card: 0 1px 2px oklch(0.2 0.02 275 / 0.05), 0 2px 8px -2px oklch(0.2 0.02 275 / 0.06);
   --foreground: oklch(0.21 0.012 275);
   --card: oklch(1 0 0);
   --card-foreground: oklch(0.21 0.012 275);
@@ -114,13 +119,17 @@
   --good: #0aac23;
   --warning: #fbb315;
   --critical: #dc3c3d;
+  --good-ink: oklch(0.5 0.14 150);
+  --bad-ink: oklch(0.53 0.19 27);
 }
 
 .dark {
   color-scheme: dark;
-  --background: oklch(0.15 0.006 275);
+  --background: oklch(0.135 0.006 275);
+  --header: oklch(0.175 0.007 275 / 0.92);
+  --shadow-card: none;
   --foreground: oklch(0.955 0.003 275);
-  --card: oklch(0.192 0.007 275);
+  --card: oklch(0.198 0.008 275);
   --card-foreground: oklch(0.955 0.003 275);
   --popover: oklch(0.25 0.009 275);
   --popover-foreground: oklch(0.955 0.003 275);
@@ -157,6 +166,8 @@
   --seq-5: #338ced;
   --seq-6: #6aabf1;
   --seq-7: #9dc8f7;
+  --good-ink: oklch(0.78 0.16 150);
+  --bad-ink: oklch(0.74 0.15 25);
 }
 
 @property --fade-l { syntax: "<length>"; inherits: false; initial-value: 0px; }

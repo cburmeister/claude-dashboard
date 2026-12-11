@@ -47,6 +47,7 @@ export type Series = {
   ready_to_merge_median_h: (number | null)[]
   ttm_histogram: { label: string; n: number }[]
   ttm_points: [number, number, number, string][]
+  cost_previous?: number[]
 }
 
 export type Limit = { kind: string; percent: number; severity: string; resets_at: number | null }

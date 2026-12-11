@@ -4,8 +4,27 @@ import { isDashboard, RANGES, type Dashboard, type Range } from "./types"
 export type Filters = { range: Range; account: string; project: string }
 
 const FETCH_TIMEOUT_MS = 20_000
-const REFRESH_MS = 30_000
-const REFETCH_ON_SHOW_MS = 15_000
+const FOCUS_MIN_AGE_MS = 10_000
+const REFRESH_KEY = "refresh"
+
+export type RefreshMode = "focus" | "30s" | "1m" | "5m" | "manual"
+export const REFRESH_MODES: { value: RefreshMode; label: string; ms: number | null }[] = [
+  { value: "focus", label: "Refresh on focus", ms: null },
+  { value: "30s", label: "Every 30 seconds", ms: 30_000 },
+  { value: "1m", label: "Every minute", ms: 60_000 },
+  { value: "5m", label: "Every 5 minutes", ms: 300_000 },
+  { value: "manual", label: "Manual only", ms: null },
+]
+export const refreshEvery = (m: RefreshMode) => REFRESH_MODES.find(x => x.value === m)?.ms ?? null
+
+function readMode(): RefreshMode {
+  try {
+    const v = localStorage.getItem(REFRESH_KEY)
+    return REFRESH_MODES.some(m => m.value === v) ? (v as RefreshMode) : "focus"
+  } catch {
+    return "focus"
+  }
+}
 
 function readFilters(): Filters {
   const p = new URLSearchParams(location.search)
@@ -31,14 +50,18 @@ function writeFilters(f: Filters) {
 }
 
 /**
- * Fetches /api/dashboard for the filters, then every 30 s while the tab is visible.
+ * Fetches /api/dashboard for the filters, then again by the refresh mode: when the tab or
+ * window regains focus (the default), on an interval while the tab is visible, or only on request.
  * A refresh keeps the last answer on screen; `loading` is true only while new filters are pending.
  */
 export function useDashboard() {
   const [filters, setFilters] = useState(readFilters)
   const [result, setResult] = useState<{ data: Dashboard; key: string; at: number } | null>(null)
   const [failing, setFailing] = useState(false)
+  const [mode, setMode] = useState(readMode)
+  const [refreshing, setRefreshing] = useState(false)
   const inflight = useRef<AbortController | null>(null)
+  const pending = useRef(false)
   const latest = useRef(filters)
   const fetchedAt = useRef(0)
 
@@ -46,6 +69,7 @@ export function useDashboard() {
     inflight.current?.abort()
     const ctrl = new AbortController()
     inflight.current = ctrl
+    pending.current = true
     const q = query(f)
     try {
       const res = await fetch("/api/dashboard?" + q, { signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(FETCH_TIMEOUT_MS)]) })
@@ -59,6 +83,8 @@ export function useDashboard() {
       if (ctrl.signal.aborted) return
       setFailing(true)
       console.warn("dashboard fetch failed", { query: q.toString(), error: e instanceof Error ? e.message : String(e) })
+    } finally {
+      if (inflight.current === ctrl) pending.current = false
     }
   }, [])
 
@@ -69,14 +95,35 @@ export function useDashboard() {
   }, [filters, load])
 
   useEffect(() => {
-    const tick = setInterval(() => !document.hidden && load(latest.current), REFRESH_MS)
-    const onShow = () => !document.hidden && Date.now() - fetchedAt.current > REFETCH_ON_SHOW_MS && load(latest.current)
-    document.addEventListener("visibilitychange", onShow)
+    const every = refreshEvery(mode)
+    const tick = every ? setInterval(() => !document.hidden && load(latest.current), every) : undefined
+    const minAge = every ?? FOCUS_MIN_AGE_MS
+    const onReturn = () => {
+      if (mode === "manual" || document.hidden || pending.current) return
+      if (Date.now() - fetchedAt.current > minAge) load(latest.current)
+    }
+    window.addEventListener("focus", onReturn)
+    document.addEventListener("visibilitychange", onReturn)
     return () => {
       clearInterval(tick)
-      document.removeEventListener("visibilitychange", onShow)
+      window.removeEventListener("focus", onReturn)
+      document.removeEventListener("visibilitychange", onReturn)
     }
+  }, [mode, load])
+
+  const refresh = useCallback(() => {
+    setRefreshing(true)
+    load(latest.current).finally(() => setRefreshing(false))
   }, [load])
+
+  const setRefreshMode = useCallback((m: RefreshMode) => {
+    setMode(m)
+    try {
+      localStorage.setItem(REFRESH_KEY, m)
+    } catch (e) {
+      console.warn("refresh setting not saved", e)
+    }
+  }, [])
 
   const setFilter = useCallback(<K extends keyof Filters>(key: K, value: Filters[K]) => {
     setFilters(f => ({ ...f, [key]: value }))
@@ -89,6 +136,10 @@ export function useDashboard() {
     filters,
     setFilter,
     failing,
+    mode,
+    setRefreshMode,
+    refresh,
+    refreshing,
   }
 }
 
