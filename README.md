@@ -16,19 +16,23 @@ Or `make run` to serve in the foreground.
 ## What it shows
 
 Every panel follows one filter row: time range (24h, 7d, 30d, 90d, 1y), seat
-(account), and project. Each tile compares with the period before.
+(account), and project. Each tile compares with the period before. A rail on
+the left jumps between sections and marks the one in view. The theme follows
+the system, or stays light or dark once you pick one; the browser remembers
+the choice.
 
 | Section | Panels |
 |---|---|
-| Overview | API-equivalent cost, tokens, output tokens, cache hit rate, sessions, prompts, agent working time, tool calls and failures, PRs merged, median time to merge, reviews given, artifact publishes |
+| Overview | Three groups of tiles. Spend: API-equivalent cost, tokens, output tokens, cache hit rate. Work: sessions, prompts, agent working time, tool calls and failures. Shipping: PRs merged, median time to merge, reviews given, artifact publishes |
 | Seats | Per account: the 5-hour window, the weekly limit, per-model weekly limits, and extra usage spent, now and over time |
 | Tokens and cost | Cost by model, output tokens by model, prompt tokens (cache read, cache write, uncached), a model table |
-| Activity | Active sessions, prompts and slash commands, agent working time, a weekday-by-hour prompt heatmap, projects, recent sessions (click a row to copy `claude --resume <id>`) |
+| Activity | Active sessions, prompts and slash commands, agent working time, a weekday-by-hour prompt heatmap, projects, recent sessions (select a session to copy `claude --resume <id>`) |
 | Tools | Tool calls (main thread and subagents), top tools with failure rates, shell commands, skills, MCP servers, subagent types |
 | Pull requests | PRs merged (with and without the Claude Code line), one dot per merged PR for time to merge, the spread of merge times, reviews given, org-wide merged PRs per week, my open PRs, PRs merged in the range |
 | Artifacts | Publishes over time (new and updated), the artifacts with their sessions |
 
-Charts have a table view, and the crosshair is shared across charts.
+Charts have a table view, and the crosshair is shared across charts. Seat
+meters mark 70% and 90%, where the status turns high and near limit.
 
 ## Where the data comes from
 
@@ -107,7 +111,8 @@ claude_dashboard/
   api.py           the queries behind /api/dashboard
   server.py        HTTP server and the background collector
   config.py        settings and the price table
-web/               the page: index.html, app.js, style.css, uPlot 1.6.31
+web/               the page: index.html, app.js, style.css, uPlot 1.6.31,
+                   Hanken Grotesk (OFL); no build step, see DESIGN.md
 tests/             python3 -m unittest discover -s tests
 ```
 

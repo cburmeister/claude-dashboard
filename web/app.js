@@ -1,10 +1,10 @@
-"use strict";
 /* Claude dashboard: fetches /api/dashboard every 30 s and draws it.
    Charts are uPlot for scales, axes and the cursor; bars are drawn by hand so
    they follow the mark specs (<= 24px, 4px rounded top, 2px gaps in stacks). */
 
 // ---------- helpers ----------
 const $ = (sel, el = document) => el.querySelector(sel);
+const SVG_NS = "http://www.w3.org/2000/svg";
 
 function h(tag, props, ...kids) {
   const el = document.createElement(tag);
@@ -21,20 +21,92 @@ function h(tag, props, ...kids) {
   }
   return el;
 }
-const css = name => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
-function alpha(color, a) {
-  const n = parseInt(color.slice(1), 16);
-  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+
+function icon(name) {
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("aria-hidden", "true");
+  const use = document.createElementNS(SVG_NS, "use");
+  use.setAttribute("href", "#i-" + name);
+  svg.append(use);
+  return svg;
 }
+
 const safeUrl = u => (typeof u === "string" && /^https:\/\/[^\s"'<>]+$/.test(u) ? u : null);
 const sum = a => a.reduce((s, v) => s + (v || 0), 0);
 const addArrays = (...arrs) => arrs[0].map((_, i) => sum(arrs.map(a => a[i])));
-const theme = () => (matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light");
+
+// ---------- colors ----------
+/** Canvas needs concrete colors: resolve a token (light-dark(), oklch, var()) to sRGB once per theme. */
+const probe = $("#probe");
+const pixel = new OffscreenCanvas(1, 1).getContext("2d", { willReadFrequently: true });
+const colorCache = new Map();
+
+function rgbOf(expr) {
+  let v = colorCache.get(expr);
+  if (v) return v;
+  probe.style.color = expr;
+  pixel.clearRect(0, 0, 1, 1);
+  pixel.fillStyle = getComputedStyle(probe).color;
+  pixel.fillRect(0, 0, 1, 1);
+  const [r, g, b] = pixel.getImageData(0, 0, 1, 1).data;
+  v = [r, g, b];
+  colorCache.set(expr, v);
+  return v;
+}
+const css = name => `rgb(${rgbOf(`var(${name})`).join(", ")})`;
+const alpha = (color, a) => `rgba(${rgbOf(color).join(", ")}, ${a})`;
+
+// ---------- theme ----------
+const root = document.documentElement;
+const darkQuery = matchMedia("(prefers-color-scheme: dark)");
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+const THEME_REVEAL_MS = 520;
+const themeKey = () => root.dataset.theme || (darkQuery.matches ? "dark" : "light");
+
+function syncThemeControl() {
+  const current = root.dataset.theme || "system";
+  document.querySelectorAll("#theme input").forEach(i => (i.checked = i.value === current));
+}
+
+function redraw() {
+  colorCache.clear();
+  if (state.data) render(state.data);
+}
+
+/** Switch theme; with View Transitions, the new theme grows out of the control as a circle. */
+function setTheme(theme, origin) {
+  const apply = () => {
+    if (theme === "system") delete root.dataset.theme;
+    else root.dataset.theme = theme;
+    try {
+      if (theme === "system") localStorage.removeItem("theme");
+      else localStorage.setItem("theme", theme);
+    } catch (e) {
+      console.warn("theme not saved", e);
+    }
+    redraw();
+  };
+  if (!document.startViewTransition || reduceMotion.matches || !origin) return apply();
+  const r = origin.getBoundingClientRect();
+  const x = r.left + r.width / 2, y = r.top + r.height / 2;
+  const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+  document.startViewTransition(apply).ready.then(() => {
+    root.animate(
+      { clipPath: [`circle(0px at ${x}px ${y}px)`, `circle(${radius}px at ${x}px ${y}px)`] },
+      { duration: THEME_REVEAL_MS, easing: "cubic-bezier(0.16, 1, 0.3, 1)", pseudoElement: "::view-transition-new(root)" },
+    );
+  });
+}
 
 // ---------- formatting ----------
 const DAY = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short" });
 const HM = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" });
 const WHEN = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+const SPAN_DAYS = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" });
+const SPAN_HOURS = new Intl.DateTimeFormat(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" });
+const SPAN_YEAR = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" });
+const RANGE_WORDS = { "24h": "24 hours", "7d": "7 days", "30d": "30 days", "90d": "90 days", "1y": "year" };
+
 const fmt = {
   int: n => (n == null ? "–" : Math.round(n).toLocaleString()),
   compact(n) {
@@ -81,7 +153,7 @@ const fmt = {
   until(t) {
     if (!t) return "";
     const ms = t - Date.now();
-    return ms <= 0 ? "reset" : "resets in " + fmt.dur(ms);
+    return ms <= 0 ? "Reset" : "Resets in " + fmt.dur(ms);
   },
   when: t => (t ? WHEN.format(new Date(t)) : "–"),
 };
@@ -96,11 +168,15 @@ function bucketLabel(t, d) {
   return "Week of " + DAY.format(dt);
 }
 
+function scopeText(d) {
+  const f = d.range === "24h" ? SPAN_HOURS : d.range === "1y" ? SPAN_YEAR : SPAN_DAYS;
+  return f.formatRange(new Date(d.start), new Date(d.now));
+}
+
 // ---------- colors: fixed per entity, never by rank ----------
 const MODEL_SLOT = { "Opus 5.5": 1, "Fable 5.2": 2, "Fable 5.1": 3, "Haiku 5.5": 4, "Sonnet 5.5": 5, "Opus 5": 6 };
 const slot = n => css("--s" + n);
 const modelColor = m => (MODEL_SLOT[m] ? slot(MODEL_SLOT[m]) : css("--other"));
-const seatColor = n => slot(Math.min(n, 8));
 
 /** Keep the six known models; fold the rest into "Other" (summed). */
 function foldModels(byModel, models) {
@@ -111,7 +187,7 @@ function foldModels(byModel, models) {
   return series;
 }
 
-// ---------- tooltip ----------
+// ---------- tooltip and toast ----------
 const tipEl = $("#tip");
 function showTip(title, rows, x, y, total) {
   const kids = [
@@ -130,12 +206,13 @@ function showTip(title, rows, x, y, total) {
 }
 const hideTip = () => (tipEl.hidden = true);
 
+const TOAST_MS = 2200;
 function toast(msg) {
   const el = $("#toast");
   el.textContent = msg;
   el.hidden = false;
   clearTimeout(toast.t);
-  toast.t = setTimeout(() => (el.hidden = true), 2200);
+  toast.t = setTimeout(() => (el.hidden = true), TOAST_MS);
 }
 
 // ---------- time chart ----------
@@ -191,7 +268,7 @@ class TimeChart {
 
   set(spec) {
     this.spec = spec;
-    const sig = JSON.stringify([spec.kind, spec.series.map(s => s.label + s.color), spec.yRange, spec.step, theme(), spec.x.length]);
+    const sig = JSON.stringify([spec.kind, spec.series.map(s => s.label + s.color), spec.yRange, spec.step, themeKey(), spec.x.length]);
     const data = [spec.x.map(t => t / 1000), ...spec.series.map(s => s.values.map(v => (v == null ? null : v)))];
     if (this.u && sig === this.sig) {
       this.u.setData(data);
@@ -223,7 +300,7 @@ class TimeChart {
     const bars = spec.kind === "bars";
     const pts = spec.kind === "points";
     const ink2 = css("--ink-2"), grid = css("--grid"), axis = css("--axis"), surface = css("--surface");
-    const font = "11px system-ui, -apple-system, sans-serif";
+    const font = `500 11px ${getComputedStyle(document.body).fontFamily}`;
     const half = bars && spec.step ? spec.step / 2000 : 0;
     const self = this;
     return {
@@ -353,30 +430,43 @@ class TimeChart {
 // ---------- cards ----------
 const cards = [];
 
-function card(span, title, sub, extraHead) {
+function card(span, title, sub, aside) {
   const subEl = h("p", { class: "card-sub" }, sub || "");
-  const el = h("div", { class: `card span-${span}` }, h("div", { class: "card-head" }, h("div", { class: "titles" }, h("h3", { class: "card-title" }, title), subEl), extraHead));
+  const el = h("article", { class: span ? `card span-${span}` : "card" },
+    h("header", { class: "card-head" }, h("div", { class: "titles" }, h("h3", { class: "card-title" }, title), subEl), aside));
   return { el, subEl };
+}
+
+/** Rebuild children of `wrap` and give focus back to the control that had it (by data-focus-key). */
+function replaceKeepingFocus(wrap, ...kids) {
+  const key = wrap.contains(document.activeElement) ? document.activeElement.dataset.focusKey : null;
+  wrap.replaceChildren(...kids);
+  if (key) wrap.querySelector(`[data-focus-key="${CSS.escape(key)}"]`)?.focus({ preventScroll: true });
 }
 
 /** A time-series card: build(d) returns the chart spec, or null to show the empty note. */
 function chartCard({ span = 6, title, sub, height = 180, build, sync = true }) {
-  const tableBtn = h("button", { class: "toggle", type: "button", "aria-pressed": "false" }, "Table");
-  const c = card(span, title, "", tableBtn);
+  const viewBtn = h("button", { class: "icon-btn", type: "button", "aria-pressed": "false" });
+  const c = card(span, title, "", viewBtn);
   const legend = h("div", { class: "legend" });
   const chartEl = h("div", { class: "chart", style: `min-height:${height}px` });
   const tableEl = h("div", { class: "tablewrap scroll", hidden: true });
   c.el.append(legend, chartEl, tableEl);
   const chart = new TimeChart(chartEl, height, { sync });
-  let lastSpec = null;
-  tableBtn.addEventListener("click", () => {
-    const on = tableEl.hidden;
-    tableEl.hidden = !on;
-    tableBtn.setAttribute("aria-pressed", String(on));
-    if (on && lastSpec) renderTable(lastSpec);
-  });
+  let lastSpec = null, legendSig = "";
+  const setView = asTable => {
+    tableEl.hidden = !asTable;
+    chartEl.hidden = asTable;
+    legend.hidden = asTable;
+    viewBtn.setAttribute("aria-pressed", String(asTable));
+    viewBtn.replaceChildren(icon(asTable ? "chart" : "table"), h("span", null, asTable ? "Chart" : "Table"));
+    viewBtn.title = asTable ? "Show as a chart" : "Show as a table";
+    if (asTable && lastSpec) renderTable(lastSpec);
+  };
+  setView(false);
+  viewBtn.addEventListener("click", () => setView(tableEl.hidden));
   function renderTable(spec) {
-    const head = h("tr", null, h("th", null, "Time"), spec.series.map(s => h("th", { class: "num" }, s.label)));
+    const head = h("tr", null, h("th", { scope: "col" }, "Time"), spec.series.map(s => h("th", { class: "num", scope: "col" }, s.label)));
     const rows = spec.x.map((t, i) => h("tr", null, h("td", null, spec.label ? spec.label(t) : fmt.when(t)),
       spec.series.map(s => h("td", { class: "num" }, s.values[i] == null ? "–" : spec.yFmt(s.values[i], true)))));
     tableEl.replaceChildren(h("table", null, h("thead", null, head), h("tbody", null, rows.reverse())));
@@ -387,11 +477,14 @@ function chartCard({ span = 6, title, sub, height = 180, build, sync = true }) {
     if (!spec) return;
     lastSpec = spec;
     const multi = spec.series.length > 1;
-    legend.replaceChildren(...(multi ? spec.series.map(s => h("span", {
-      style: "cursor:pointer", title: "Show or hide", onclick: () => { chart.toggle(s.label); legendState(); },
-    }, h("i", { class: spec.kind === "bars" ? "" : "line", style: `background:${s.color}` }), s.label)) : []));
-    const legendState = () => [...legend.children].forEach((el, i) => (el.style.opacity = chart.hidden.has(spec.series[i].label) ? 0.4 : 1));
-    legendState();
+    const sig = multi ? spec.series.map(s => s.label + s.color).join("|") + spec.kind : "";
+    if (sig !== legendSig) {
+      legendSig = sig;
+      replaceKeepingFocus(legend, ...(multi ? spec.series.map(s => h("button", {
+        type: "button", class: "legend-item", "aria-pressed": String(!chart.hidden.has(s.label)), "data-focus-key": s.label,
+        onclick: e => { chart.toggle(s.label); e.currentTarget.setAttribute("aria-pressed", String(!chart.hidden.has(s.label))); },
+      }, h("i", { class: spec.kind === "bars" ? "sw" : "sw line", style: `background:${s.color}` }), s.label)) : []));
+    }
     chart.set(spec);
     if (!tableEl.hidden) renderTable(spec);
   });
@@ -400,7 +493,7 @@ function chartCard({ span = 6, title, sub, height = 180, build, sync = true }) {
 
 function barsCard({ span = 3, title, sub, rows: getRows, value = fmt.int, empty = "Nothing in this range" }) {
   const c = card(span, title, "");
-  const body = h("div");
+  const body = h("div", { class: "card-body" });
   c.el.append(body);
   cards.push(d => {
     const rows = getRows(d) || [];
@@ -416,9 +509,9 @@ function barsCard({ span = 3, title, sub, rows: getRows, value = fmt.int, empty 
   return c.el;
 }
 
-function tableCard({ span = 6, title, sub, cols, rows: getRows, onRow, sortKey, maxHeight = true, empty = "Nothing in this range" }) {
+function tableCard({ span = 6, title, sub, cols, rows: getRows, onRow, rowKey, sortKey, maxHeight = true, empty = "Nothing in this range" }) {
   const c = card(span, title, "");
-  const wrap = h("div", { class: "tablewrap" + (maxHeight ? " scroll" : "") });
+  const wrap = h("div", { class: "tablewrap card-body" + (maxHeight ? " scroll" : "") });
   c.el.append(wrap);
   let sort = { key: sortKey, asc: false }, last = [];
   function render() {
@@ -433,13 +526,20 @@ function tableCard({ span = 6, title, sub, cols, rows: getRows, onRow, sortKey, 
       });
     }
     if (!rows.length) return wrap.replaceChildren(h("div", { class: "empty" }, empty));
-    const head = h("tr", null, cols.map(col => h("th", {
-      class: [col.num ? "num" : "", col.sort === false ? "" : "sortable", sort.key === col.key ? "sorted" + (sort.asc ? " asc" : "") : ""].join(" "),
-      onclick: col.sort === false ? null : () => { sort = { key: col.key, asc: sort.key === col.key ? !sort.asc : false }; render(); },
-    }, col.label)));
-    const body = rows.map(r => h("tr", { class: onRow ? "clickable" : "", onclick: onRow ? () => onRow(r) : null },
-      cols.map(col => h("td", { class: (col.num ? "num " : "") + (col.cls || ""), title: col.title ? col.title(r) : null }, col.render ? col.render(r) : col.fmt ? col.fmt(r[col.key]) : r[col.key] ?? "–"))));
-    wrap.replaceChildren(h("table", null, h("thead", null, head), h("tbody", null, body)));
+    const head = h("tr", null, cols.map(col => {
+      const active = sort.key === col.key;
+      return h("th", { class: col.num ? "num" : null, scope: "col", "aria-sort": active ? (sort.asc ? "ascending" : "descending") : null },
+        col.sort === false ? col.label : h("button", {
+          type: "button", class: "sort", "data-focus-key": "sort:" + col.key,
+          onclick: () => { sort = { key: col.key, asc: active ? !sort.asc : false }; render(); },
+        }, col.label));
+    }));
+    const body = rows.map(r => h("tr", { class: onRow ? "clickable" : null, onclick: onRow ? e => !e.target.closest("a") && onRow(r) : null },
+      cols.map(col => h("td", { class: [col.num ? "num" : "", col.cls || ""].join(" ").trim() || null, title: col.title ? col.title(r) : null },
+        col.action && onRow
+          ? h("button", { type: "button", class: "cell-btn", "data-focus-key": "row:" + rowKey(r) }, col.render ? col.render(r) : r[col.key])
+          : col.render ? col.render(r) : col.fmt ? col.fmt(r[col.key]) : r[col.key] ?? "–"))));
+    replaceKeepingFocus(wrap, h("table", null, h("thead", null, head), h("tbody", null, body)));
   }
   cards.push(d => {
     last = getRows(d) || [];
@@ -456,56 +556,57 @@ function link(url, text) {
 
 function heatCard({ span = 6 }) {
   const c = card(span, "When you prompt", "Prompts by weekday and hour, local time");
-  const grid = h("div", { class: "heat" });
-  const ramp = h("div", { class: "ramp" });
+  const grid = h("div", { class: "heat", role: "img" });
+  const ramp = h("div", { class: "ramp", "aria-hidden": "true" });
   c.el.append(grid, ramp);
   const days = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
   const steps = [100, 200, 300, 400, 500, 600, 700];
+  const hour = n => String(n).padStart(2, "0");
   cards.push(d => {
     const m = d.breakdowns.heatmap;
     const max = Math.max(1, ...m.flat());
     const color = v => (v ? css("--seq-" + steps[Math.min(6, Math.floor((v / max) * 6.999))]) : css("--empty"));
+    let peak = { v: 0, di: 0, hr: 0 };
     const kids = [h("span")];
-    for (let hr = 0; hr < 24; hr++) kids.push(h("span", { class: "hr" }, hr % 6 === 0 ? String(hr).padStart(2, "0") : ""));
+    for (let hr = 0; hr < 24; hr++) kids.push(h("span", { class: "hr" }, hr % 6 === 0 ? hour(hr) : ""));
     m.forEach((row, di) => {
       kids.push(h("span", null, days[di]));
       row.forEach((v, hr) => {
-        const cell = h("span", { class: "cell", style: `background:${color(v)}`, tabindex: 0, "aria-label": `${days[di]} ${hr}:00, ${v} prompts` });
-        const show = e => {
-          const r = cell.getBoundingClientRect();
-          showTip(`${days[di]} ${String(hr).padStart(2, "0")}:00–${String(hr + 1).padStart(2, "0")}:00`,
-            [{ color: color(v), value: fmt.int(v), label: "prompts" }], e.clientX ?? r.right, e.clientY ?? r.bottom);
-        };
-        cell.addEventListener("pointermove", show);
-        cell.addEventListener("focus", show);
+        if (v > peak.v) peak = { v, di, hr };
+        const cell = h("span", { class: "cell", style: `background:${color(v)}` });
+        cell.addEventListener("pointermove", e => showTip(`${days[di]} ${hour(hr)}:00–${hour(hr + 1)}:00`,
+          [{ color: color(v), value: fmt.int(v), label: "prompts" }], e.clientX, e.clientY));
         cell.addEventListener("pointerleave", hideTip);
-        cell.addEventListener("blur", hideTip);
         kids.push(cell);
       });
     });
+    grid.setAttribute("aria-label", peak.v
+      ? `Prompts by weekday and hour. Busiest hour: ${days[peak.di]} ${hour(peak.hr)}:00 with ${peak.v} prompts.`
+      : "No prompts in this range.");
     grid.replaceChildren(...kids);
-    ramp.replaceChildren("fewer", ...steps.map(s => h("i", { style: `background:${css("--seq-" + s)}` })), `more (max ${max})`);
+    ramp.replaceChildren("Fewer", ...steps.map(s => h("i", { style: `background:${css("--seq-" + s)}` })), `More (max ${max})`);
   });
   return c.el;
 }
 
 // ---------- KPI tiles ----------
-function sparkline(values, color) {
+const SPARK_H = 30;
+function sparkline(values, color, { zero = true } = {}) {
   const vals = values.map(v => (v == null ? null : v));
   const nums = vals.filter(v => v != null);
-  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-  svg.setAttribute("viewBox", "0 0 100 28");
+  const svg = document.createElementNS(SVG_NS, "svg");
+  svg.setAttribute("viewBox", `0 0 100 ${SPARK_H}`);
   svg.setAttribute("preserveAspectRatio", "none");
   svg.setAttribute("aria-hidden", "true");
   if (nums.length < 2) return svg;
-  const max = Math.max(...nums), min = Math.min(0, ...nums);
-  const pts = vals.map((v, i) => (v == null ? null : [(i / (vals.length - 1)) * 100, 26 - ((v - min) / (max - min || 1)) * 24]));
+  const max = Math.max(...nums), min = zero ? Math.min(0, ...nums) : Math.min(...nums);
+  const pts = vals.map((v, i) => (v == null ? null : [(i / (vals.length - 1)) * 100, SPARK_H - 2 - ((v - min) / (max - min || 1)) * (SPARK_H - 4)]));
   const d = pts.filter(Boolean).map((p, i) => (i ? "L" : "M") + p[0].toFixed(2) + " " + p[1].toFixed(2)).join(" ");
   const first = pts.find(Boolean), lastp = [...pts].reverse().find(Boolean);
-  const area = document.createElementNS(svg.namespaceURI, "path");
-  area.setAttribute("d", `${d} L${lastp[0]} 28 L${first[0]} 28 Z`);
-  area.setAttribute("fill", alpha(color, 0.1));
-  const line = document.createElementNS(svg.namespaceURI, "path");
+  const area = document.createElementNS(SVG_NS, "path");
+  area.setAttribute("d", `${d} L${lastp[0]} ${SPARK_H} L${first[0]} ${SPARK_H} Z`);
+  area.setAttribute("fill", alpha(color, 0.12));
+  const line = document.createElementNS(SVG_NS, "path");
   line.setAttribute("d", d);
   line.setAttribute("fill", "none");
   line.setAttribute("stroke", color);
@@ -531,37 +632,60 @@ const KPIS = [
   { key: "artifacts", label: "Artifact publishes", f: fmt.int, sub: k => k.artifacts_distinct + " artifacts", spark: d => addArrays(d.series.artifacts_new, d.series.artifacts_updated) },
 ];
 
+const KPI_GROUPS = [
+  { title: "Spend", keys: ["cost", "tokens", "output", "cache_hit"] },
+  { title: "Work", keys: ["sessions", "prompts", "busy_hours", "tool_calls"] },
+  { title: "Shipping", keys: ["prs_merged", "ttm_median_h", "reviews_given", "artifacts"] },
+];
+
+function deltaEl(k, cur, prev, words) {
+  if (cur == null || prev == null) return null;
+  let dir, text;
+  if (k.pts) {
+    const diff = (cur - prev) * 100;
+    dir = diff >= 0 ? "up" : "down";
+    text = `${Math.abs(diff).toFixed(1)} pts`;
+  } else if (prev > 0) {
+    const ch = (cur - prev) / prev;
+    dir = ch >= 0 ? "up" : "down";
+    text = `${Math.abs(ch * 100).toFixed(0)}%`;
+  } else if (cur > 0) {
+    dir = "new";
+    text = "new";
+  } else return null;
+  return h("span", { class: "delta", "data-dir": dir, title: `Previous ${words}: ${k.f(prev)}` },
+    dir === "new" ? null : h("span", { class: "sr-only" }, dir === "up" ? "up " : "down "), text);
+}
+
 function kpiSection() {
-  const wrap = h("div", { class: "kpis" });
+  const byKey = new Map(KPIS.map(k => [k.key, k]));
+  const cells = [];
+  const groups = KPI_GROUPS.map(g => h("div", { class: "card kpi-group" },
+    h("h3", null, g.title),
+    h("div", { class: "kpi-grid" }, g.keys.map(key => {
+      const k = byKey.get(key);
+      const cell = { k, value: h("div", { class: "kpi-value" }), meta: h("div", { class: "kpi-meta" }), spark: h("div", { class: "kpi-spark" }) };
+      cells.push(cell);
+      return h("div", { class: "kpi" }, h("div", { class: "kpi-label" }, k.label), cell.value, cell.meta, cell.spark);
+    }))));
   cards.push(d => {
-    const rangeName = d.range;
-    wrap.replaceChildren(...KPIS.map(k => {
-      const cur = d.kpis[k.key], prev = d.previous[k.key];
-      let delta = "";
-      if (cur != null && prev != null) {
-        if (k.pts) {
-          const diff = (cur - prev) * 100;
-          delta = `${diff >= 0 ? "▲" : "▼"} ${Math.abs(diff).toFixed(1)} pts vs prior ${rangeName}`;
-        } else if (prev > 0) {
-          const ch = (cur - prev) / prev;
-          delta = `${ch >= 0 ? "▲" : "▼"} ${Math.abs(ch * 100).toFixed(0)}% vs prior ${rangeName}`;
-        } else if (cur > 0) delta = `new vs prior ${rangeName}`;
-      }
-      const subText = k.sub ? k.sub(d.kpis) : "";
-      return h("div", { class: "card kpi" },
-        h("span", { class: "label" }, k.label),
-        h("span", { class: "value" }, k.f(cur)),
-        h("span", { class: "delta" }, [subText, delta].filter(Boolean).join(" · ") || " "),
-        sparkline(k.spark(d), css("--s1")));
-    }));
+    const words = RANGE_WORDS[d.range] || d.range;
+    const color = css("--s1");
+    for (const { k, value, meta, spark } of cells) {
+      const cur = d.kpis[k.key];
+      value.textContent = k.f(cur);
+      const sub = k.sub ? k.sub(d.kpis) : "";
+      meta.replaceChildren(...[deltaEl(k, cur, d.previous[k.key], words), sub ? h("span", null, sub) : null].filter(Boolean));
+      spark.replaceChildren(sparkline(k.spark(d), color, { zero: !k.pts }));
+    }
   });
-  return wrap;
+  return h("div", { class: "kpis" }, groups);
 }
 
 // ---------- seats ----------
-function seatName(n) {
-  return n === 1 ? "Seat 1 · home" : "Seat " + n;
-}
+const seatName = n => (n === 1 ? "Seat 1 · home" : "Seat " + n);
+const LIMIT_NAMES = { "5h": "5-hour window", "7d": "Weekly, all models" };
+const limitName = kind => LIMIT_NAMES[kind] || `Weekly, ${kind}`;
 
 function statusOf(p) {
   if (p >= 90) return ["critical", "near limit"];
@@ -569,33 +693,39 @@ function statusOf(p) {
   return ["ok", "ok"];
 }
 
+function meter({ name, pct, value, status, foot, fill, ticks = true }) {
+  const clamped = Math.min(100, Math.max(0, pct || 0));
+  return h("div", { class: "meter" },
+    h("span", { class: "meter-name" }, name),
+    h("span", { class: "meter-val" }, h("b", null, value), status ? h("span", { class: "status", "data-status": status[0] }, status[1]) : null),
+    h("span", { class: ticks ? "meter-bar ticks" : "meter-bar", role: "meter", "aria-valuenow": Math.round(clamped), "aria-valuemin": 0, "aria-valuemax": 100, "aria-label": `${name}: ${value}` },
+      h("b", { style: `--p:${clamped}%;--fill:${fill}` })),
+    foot ? h("span", { class: "meter-foot" }, foot) : null);
+}
+
 function seatCards() {
-  const wrap = h("div", { class: "grid" });
+  const wrap = h("div", { class: "seats" });
   cards.push(d => {
     const seats = d.seats.current;
-    const span = seats.length >= 3 ? 4 : seats.length === 2 ? 6 : 12;
+    if (!seats.length) {
+      return wrap.replaceChildren(h("div", { class: "card" }, h("div", { class: "empty" },
+        "No quota readings yet. They appear once Claude Code's status line or claude-usage writes its cache.")));
+    }
     wrap.replaceChildren(...seats.map(s => {
-      const c = card(span, seatName(s.n), "");
-      c.subEl.replaceChildren(h("span", { class: "who" }, s.email || "", s.role ? " · " + s.role : ""));
-      c.el.classList.add("seat");
+      const c = card(null, seatName(s.n), [s.email, s.role].filter(Boolean).join(" · "),
+        h("span", { class: "card-aside" }, s.updated ? "Read " + fmt.ago(s.updated) : "No reading yet"));
       const meters = s.limits.map(l => {
-        const [cls, word] = statusOf(l.percent);
-        return [
-          h("div", { class: "meter" },
-            h("span", { class: "name" }, l.kind),
-            h("span", { class: "bar", role: "meter", "aria-valuenow": l.percent, "aria-valuemin": 0, "aria-valuemax": 100, "aria-label": `${l.kind} ${l.percent}%` },
-              h("b", { style: `width:${Math.min(100, l.percent)}%;background:var(--${cls === "ok" ? "good" : cls})` })),
-            h("span", { class: "val" }, fmt.pct100(l.percent), " ", h("span", { class: `status ${cls}` }, word))),
-          h("div", { class: "meter" }, h("span"), h("span", { class: "reset" }, fmt.until(l.resets_at))),
-        ];
+        const status = statusOf(l.percent);
+        return meter({ name: limitName(l.kind), pct: l.percent, value: fmt.pct100(l.percent), status, foot: fmt.until(l.resets_at),
+          fill: `var(--${status[0] === "ok" ? "good" : status[0]})` });
       });
       const e = s.extra;
-      const extra = e ? h("div", { class: "meter" },
-        h("span", { class: "name" }, "extra"),
-        h("span", { class: "bar" }, e.limit ? h("b", { style: `width:${Math.min(100, (100 * e.used) / e.limit)}%;background:var(--s${Math.min(s.n, 8)})` }) : null),
-        h("span", { class: "val" }, fmt.usd2(e.used), e.limit ? " of " + fmt.usd2(e.limit) : " spent, no cap")) : null;
-      c.el.append(...meters.flat(), extra || "",
-        h("div", { class: "card-sub", style: "margin-top:8px" }, s.updated ? "Read " + fmt.ago(s.updated) : "No reading yet"));
+      if (e) {
+        meters.push(meter({ name: "Extra usage this month", pct: e.limit ? (100 * e.used) / e.limit : 0, ticks: false,
+          value: e.limit ? `${fmt.usd2(e.used)} of ${fmt.usd2(e.limit)}` : `${fmt.usd2(e.used)} spent`,
+          foot: e.limit ? "" : "No cap set", fill: `var(--s${Math.min(s.n, 8)})` }));
+      }
+      c.el.append(h("div", { class: "meters" }, meters));
       return c.el;
     }));
   });
@@ -627,30 +757,31 @@ function lineSpec(lines, yFmt, yRange, xRange) {
 }
 
 // ---------- layout ----------
-function section(title, note, ...kids) {
-  const noteEl = h("span", { class: "note" });
-  const el = h("section", null, title ? h("h2", null, title, noteEl) : null, ...kids);
+function section(id, title, note, ...kids) {
+  const noteEl = h("p", { class: "section-note" });
+  const el = h("section", { id, "aria-labelledby": id + "-h" },
+    h("div", { class: "section-head" }, h("h2", { id: id + "-h" }, title), noteEl), ...kids);
   if (typeof note === "function") cards.push(d => (noteEl.textContent = note(d) || ""));
+  else if (note) noteEl.textContent = note;
   return el;
 }
 
 function build() {
   const yInt = (v, full) => (full ? fmt.int(v) : fmt.compact(v));
   const yUsd = (v, full) => (full ? fmt.usd2(v) : fmt.usd(v));
-  const yTok = v => fmt.compact(v);
-  const yHours = v => fmt.hours(v);
+  const yTok = (v, full) => (full ? fmt.int(v) : fmt.compact(v));
   const yPct = (v, full) => fmt.pct100(v, full ? 1 : 0);
-  const series1 = (d, label, values, color) => ({ kind: "bars", x: d.x, step: stepMs(d), label: t => bucketLabel(t, d), series: [{ label, color: color || slot(1), values }], yFmt: yInt });
   const stepMs = d => (d.unit === "hour" ? d.step * 3600e3 : d.unit === "day" ? 86400e3 : 7 * 86400e3);
   const bars = (d, series, yFmt) => ({ kind: "bars", x: d.x, step: stepMs(d), label: t => bucketLabel(t, d), series, yFmt });
+  const series1 = (d, label, values) => bars(d, [{ label, color: slot(1), values }], yInt);
+  const prLink = r => link(r.url, `${r.repo.split("/").pop()}#${r.number} ${r.title}`);
 
-  const main = $("#main");
-  main.append(
-    section(null, null, kpiSection()),
+  $("#main").append(
+    section("overview", "Overview", d => `Change is against the previous ${RANGE_WORDS[d.range] || d.range}.`, kpiSection()),
 
-    section("Seats", d => (d.seats.since ? `history since ${fmt.when(d.seats.since)}` : "no history yet"),
+    section("seats", "Seats", d => (d.seats.since ? `History since ${fmt.when(d.seats.since)}` : "No history yet"),
       seatCards(),
-      h("div", { class: "grid", style: "margin-top:12px" },
+      h("div", { class: "grid" },
         chartCard({ span: 6, title: "5-hour window used", sub: "Per seat. Resets every five hours.", height: 160,
           build: d => seatSpec(d, k => k === "5h", yPct, [0, 100]) }),
         chartCard({ span: 6, title: "Weekly limit used", sub: "Per seat, all models.", height: 160,
@@ -661,38 +792,38 @@ function build() {
           build: d => lineSpec(Object.entries(d.seats.extra).map(([n, pts]) => ({ label: seatName(+n), n: +n, pts: pts.map(p => [p[0], p[1]]) })), yUsd, null, [d.start, d.now]) }),
       )),
 
-    section("Tokens and cost", null, h("div", { class: "grid" },
-      chartCard({ span: 8, title: "API-equivalent cost by model", height: 220,
+    section("tokens", "Tokens and cost", null, h("div", { class: "grid" },
+      chartCard({ span: 8, title: "API-equivalent cost by model", height: 236,
         sub: d => `What these tokens would cost at API list prices: ${fmt.usd2(d.kpis.cost)} in this range.`,
         build: d => bars(d, foldModels(d.series.cost_by_model, d.series.models), yUsd) }),
-      tableCard({ span: 4, title: "Models", sub: "Click a column to sort.", sortKey: "cost",
+      tableCard({ span: 4, title: "Models", sub: "Select a column to sort.", sortKey: "cost",
         rows: d => d.breakdowns.models,
         cols: [
-          { key: "model", label: "Model", render: r => h("span", null, h("i", { style: `display:inline-block;width:8px;height:8px;border-radius:2px;margin-right:6px;background:${modelColor(r.model)}` }), r.model) },
+          { key: "model", label: "Model", render: r => h("span", null, h("i", { class: "swatch", style: `background:${modelColor(r.model)}` }), r.model) },
           { key: "cost", label: "Cost", num: true, fmt: fmt.usd },
           { key: "output", label: "Output", num: true, fmt: fmt.compact },
           { key: "cache_read", label: "Cache read", num: true, fmt: fmt.compact },
           { key: "messages", label: "Calls", num: true, fmt: fmt.int },
         ] }),
       chartCard({ span: 6, title: "Output tokens by model", sub: "Includes thinking tokens.",
-        build: d => ({ ...bars(d, foldModels(d.series.output_by_model, d.series.models), yInt), yFmt: (v, full) => (full ? fmt.int(v) : yTok(v)) }) }),
+        build: d => bars(d, foldModels(d.series.output_by_model, d.series.models), yTok) }),
       chartCard({ span: 6, title: "Prompt tokens",
         sub: d => `Cache hit rate ${fmt.pct(d.kpis.cache_hit, 1)}: the share of prompt tokens read from cache.`,
         build: d => bars(d, [
           { label: "Cache read", color: slot(1), values: d.series.tokens.cache_read },
           { label: "Cache write", color: slot(2), values: d.series.tokens.cache_write },
           { label: "Uncached input", color: slot(3), values: d.series.tokens.input },
-        ], (v, full) => (full ? fmt.int(v) : yTok(v))) }),
+        ], yTok) }),
     )),
 
-    section("Activity", null, h("div", { class: "grid" },
+    section("activity", "Activity", null, h("div", { class: "grid" },
       chartCard({ span: 4, title: "Active sessions", sub: "Sessions with a main-thread response.", build: d => series1(d, "Sessions", d.series.sessions) }),
       chartCard({ span: 4, title: "Prompts", sub: "Typed prompts and slash commands, from prompt history.",
         build: d => bars(d, [{ label: "Prompts", color: slot(1), values: d.series.prompts }, { label: "Slash commands", color: slot(2), values: d.series.commands }], yInt) }),
       chartCard({ span: 4, title: "Agent working time", sub: "Hours the agent spent on turns.",
         build: d => ({ ...series1(d, "Hours", d.series.busy_hours), yFmt: v => fmt.hours(v) }) }),
       heatCard({ span: 6 }),
-      tableCard({ span: 6, title: "Projects", sub: "Top 12 by working folder. Click a column to sort.", sortKey: "cost", maxHeight: false,
+      tableCard({ span: 6, title: "Projects", sub: "Top 12 by working folder. Select a column to sort.", sortKey: "cost", maxHeight: false,
         rows: d => d.breakdowns.projects.slice(0, 12),
         cols: [
           { key: "project", label: "Project", cls: "title" },
@@ -701,14 +832,16 @@ function build() {
           { key: "output", label: "Output", num: true, fmt: fmt.compact },
           { key: "cost", label: "Cost", num: true, fmt: fmt.usd },
         ] }),
-      tableCard({ span: 12, title: "Sessions", sub: "Most recent first. Click a row to copy its resume command.", sortKey: "last",
+      tableCard({ span: 12, title: "Sessions", sub: "Most recent first. Select a session to copy its resume command.", sortKey: "last",
         rows: d => d.tables.sessions,
+        rowKey: r => r.session_id,
         onRow: r => {
           const cmd = `claude --resume ${r.session_id}`;
-          navigator.clipboard?.writeText(cmd).then(() => toast("Copied: " + cmd), () => toast(cmd));
+          if (!navigator.clipboard) return toast(cmd);
+          navigator.clipboard.writeText(cmd).then(() => toast("Copied: " + cmd), () => toast("Could not copy. Run: " + cmd));
         },
         cols: [
-          { key: "title", label: "Session", cls: "title", render: r => r.title || r.session_id.slice(0, 8), title: r => r.session_id },
+          { key: "title", label: "Session", cls: "title", action: true, render: r => r.title || r.session_id.slice(0, 8), title: r => `Copy claude --resume ${r.session_id}` },
           { key: "project", label: "Project" },
           { key: "account", label: "Seat", render: r => (r.account ? String(r.account) : "?") },
           { key: "started", label: "Started", fmt: fmt.when },
@@ -723,7 +856,7 @@ function build() {
         ] }),
     )),
 
-    section("Tools", null, h("div", { class: "grid" },
+    section("tools", "Tools", null, h("div", { class: "grid" },
       chartCard({ span: 6, title: "Tool calls",
         sub: d => `${fmt.int(sum(d.series.tool_errors))} failed (${fmt.pct(d.kpis.tool_error_rate, 1)}).`,
         build: d => bars(d, [{ label: "Main thread", color: slot(1), values: d.series.tool_calls }, { label: "Subagents", color: slot(2), values: d.series.subagent_tool_calls }], yInt) }),
@@ -735,7 +868,7 @@ function build() {
       barsCard({ span: 3, title: "Subagents", sub: "Agent calls by type.", rows: d => d.breakdowns.agents.map(r => ({ label: r.label, n: r.n })) }),
     )),
 
-    section("Pull requests", d => (d.filters && state.project ? `repo ${state.project}` : ""), h("div", { class: "grid" },
+    section("prs", "Pull requests", d => (d.filters && state.project ? `Repo ${state.project}` : ""), h("div", { class: "grid" },
       chartCard({ span: 6, title: "PRs merged", sub: d => `${fmt.int(d.kpis.prs_merged)} merged and ${fmt.int(d.kpis.prs_opened)} opened in this range.`,
         build: d => bars(d, [{ label: "Says Claude Code", color: slot(1), values: d.series.prs_merged_claude }, { label: "Other", color: css("--other"), values: d.series.prs_merged_other }], yInt) }),
       chartCard({ span: 6, title: "Time to merge",
@@ -766,7 +899,7 @@ function build() {
       tableCard({ span: 6, title: "My open PRs", sub: d => `${d.tables.open_prs.length} open`, sortKey: "created",
         rows: d => d.tables.open_prs,
         cols: [
-          { key: "title", label: "PR", cls: "title", render: r => link(r.url, `${r.repo.split("/").pop()}#${r.number} ${r.title}`), title: r => r.title },
+          { key: "title", label: "PR", cls: "title", render: prLink, title: r => r.title },
           { key: "draft", label: "State", render: r => h("span", { class: "pill" }, r.draft ? "draft" : "ready") },
           { key: "created", label: "Age", num: true, fmt: t => fmt.dur(Date.now() - t), sortValue: r => -r.created },
           { key: "reviews", label: "Reviews", num: true, fmt: fmt.int },
@@ -775,14 +908,14 @@ function build() {
       tableCard({ span: 6, title: "Merged in this range", sortKey: "merged",
         rows: d => d.tables.merged_prs,
         cols: [
-          { key: "title", label: "PR", cls: "title", render: r => link(r.url, `${r.repo.split("/").pop()}#${r.number} ${r.title}`), title: r => r.title },
+          { key: "title", label: "PR", cls: "title", render: prLink, title: r => r.title },
           { key: "merged", label: "Merged", fmt: fmt.when },
           { key: "ttm", label: "Open to merge", num: true, render: r => fmt.dur(r.merged - r.created), sortValue: r => r.merged - r.created },
           { key: "claude", label: "Claude Code", render: r => (r.claude ? "yes" : "no") },
         ] }),
     )),
 
-    section("Artifacts", null, h("div", { class: "grid" },
+    section("artifacts", "Artifacts", null, h("div", { class: "grid" },
       chartCard({ span: 6, title: "Artifact publishes", sub: "From Artifact tool calls and publish-artifact runs in Claude Code.",
         build: d => bars(d, [{ label: "New", color: slot(1), values: d.series.artifacts_new }, { label: "Update", color: slot(2), values: d.series.artifacts_updated }], yInt) }),
       tableCard({ span: 6, title: "Artifacts", sortKey: "last",
@@ -797,14 +930,27 @@ function build() {
   );
 }
 
+/** Highlight the section in view. Chrome does this in CSS (scroll-target-group); elsewhere, an observer. */
+function initNav() {
+  if (CSS.supports("scroll-target-group: auto")) return;
+  const links = new Map([...document.querySelectorAll(".sections a")].map(a => [a.hash.slice(1), a]));
+  const io = new IntersectionObserver(entries => {
+    for (const e of entries) {
+      if (!e.isIntersecting) continue;
+      links.forEach((a, id) => (id === e.target.id ? a.setAttribute("aria-current", "location") : a.removeAttribute("aria-current")));
+    }
+  }, { rootMargin: "-20% 0px -70% 0px" });
+  links.forEach((_, id) => document.getElementById(id) && io.observe(document.getElementById(id)));
+}
+
 // ---------- footer ----------
 function renderFooter(d) {
-  const tasks = Object.entries(d.status || {}).map(([name, st]) => h("span", { class: st.error ? "err" : "" },
+  const tasks = Object.entries(d.status || {}).map(([name, st]) => h("span", { class: "task", "data-state": st.error ? "error" : st.last_ok ? "ok" : "wait" },
     `${name}: `, st.error ? `failed ${fmt.ago(st.last_error * 1000)} (${st.error})` : st.last_ok ? `ok ${fmt.ago(st.last_ok * 1000)}` : "waiting"));
   const hl = d.health;
   $("#footer").replaceChildren(
     h("div", { class: "tasks" }, tasks),
-    h("div", null, `Transcripts since ${fmt.when(hl.first_message)}, prompts since ${fmt.when(hl.first_prompt)}. `,
+    h("p", null, `Transcripts since ${fmt.when(hl.first_message)}, prompts since ${fmt.when(hl.first_prompt)}. `,
       `${fmt.int(hl.rows.messages)} responses, ${fmt.int(hl.rows.tool_calls)} tool calls, ${fmt.int(hl.rows.prs)} PRs. `,
       `Store ${fmt.compact(hl.db_bytes)}B. Query ${d.query_ms} ms.`),
   );
@@ -813,56 +959,70 @@ function renderFooter(d) {
 // ---------- state, fetch, refresh ----------
 const params = new URLSearchParams(location.search);
 const state = { range: params.get("range") || "7d", account: params.get("account") || "", project: params.get("project") || "", data: null, fetchedAt: 0, failing: false };
+const FETCH_TIMEOUT_MS = 20e3;
+const REFRESH_MS = 30e3;
+const STALE_MS = 90e3;
 
 function syncControls() {
   document.querySelectorAll("#range button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.v === state.range)));
 }
 
 function fillSelect(sel, options, value) {
+  const sig = JSON.stringify([options, value]);
+  if (sel.dataset.sig === sig) return;
+  sel.dataset.sig = sig;
   const keep = sel.firstElementChild;
   sel.replaceChildren(keep, ...options.map(([v, label]) => h("option", { value: v }, label)));
   if (value && !options.some(([v]) => v === value)) sel.append(h("option", { value }, value));
   sel.value = value;
 }
 
+function render(d) {
+  fillSelect($("#account"), d.filters.accounts.map(a => [String(a.n), seatName(a.n)]), state.account);
+  fillSelect($("#project"), d.filters.projects.map(p => [p, p]), state.project);
+  $("#scope-range").textContent = scopeText(d);
+  for (const fn of cards) {
+    try { fn(d); } catch (e) { console.error(e); }
+  }
+  renderFooter(d);
+}
+
 let inflight = null;
 async function load() {
   if (inflight) inflight.abort();
-  inflight = new AbortController();
+  const ctrl = (inflight = new AbortController());
   const q = new URLSearchParams({ range: state.range });
   if (state.account) q.set("account", state.account);
   if (state.project) q.set("project", state.project);
   document.body.classList.add("loading");
   try {
-    const res = await fetch("/api/dashboard?" + q, { signal: inflight.signal });
-    if (!res.ok) throw new Error(res.status);
+    const res = await fetch("/api/dashboard?" + q, { signal: AbortSignal.any([ctrl.signal, AbortSignal.timeout(FETCH_TIMEOUT_MS)]) });
+    if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const d = await res.json();
     state.data = d;
     state.fetchedAt = Date.now();
     state.failing = false;
-    fillSelect($("#account"), d.filters.accounts.map(a => [String(a.n), seatName(a.n)]), state.account);
-    fillSelect($("#project"), d.filters.projects.map(p => [p, p]), state.project);
-    for (const fn of cards) {
-      try { fn(d); } catch (e) { console.error(e); }
-    }
-    renderFooter(d);
+    render(d);
   } catch (e) {
-    if (e.name !== "AbortError") state.failing = true;
+    if (ctrl.signal.aborted) return;
+    state.failing = true;
+    console.warn("dashboard fetch failed", { query: q.toString(), error: e.name === "TimeoutError" ? "timed out" : e.message });
   } finally {
-    document.body.classList.remove("loading");
-    tickLive();
+    if (inflight === ctrl) {
+      document.body.classList.remove("loading");
+      tickLive();
+    }
   }
 }
 
 function tickLive() {
   const el = $("#live");
   if (state.failing) {
-    el.className = "live down";
-    el.textContent = "server unreachable, retrying";
+    el.dataset.state = "down";
+    el.textContent = "Server unreachable, retrying";
   } else if (state.fetchedAt) {
-    const age = Date.now() - state.fetchedAt;
-    el.className = "live" + (age > 90e3 ? " stale" : "");
-    el.textContent = "live · updated " + fmt.ago(state.fetchedAt);
+    el.dataset.state = Date.now() - state.fetchedAt > STALE_MS ? "stale" : "live";
+    el.textContent = "Updated " + fmt.ago(state.fetchedAt);
   }
 }
 
@@ -872,7 +1032,7 @@ function setFilter(key, value) {
   if (state.range !== "7d") q.set("range", state.range);
   if (state.account) q.set("account", state.account);
   if (state.project) q.set("project", state.project);
-  history.replaceState(null, "", q.toString() ? "?" + q : location.pathname);
+  history.replaceState(null, "", (q.toString() ? "?" + q : location.pathname) + location.hash);
   syncControls();
   load();
 }
@@ -880,11 +1040,14 @@ function setFilter(key, value) {
 $("#range").addEventListener("click", e => e.target.dataset.v && setFilter("range", e.target.dataset.v));
 $("#account").addEventListener("change", e => setFilter("account", e.target.value));
 $("#project").addEventListener("change", e => setFilter("project", e.target.value));
+$("#theme").addEventListener("change", e => setTheme(e.target.value, e.target.closest("label")));
+darkQuery.addEventListener("change", () => !root.dataset.theme && redraw());
 document.addEventListener("visibilitychange", () => !document.hidden && Date.now() - state.fetchedAt > 15e3 && load());
-matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => state.data && cards.forEach(fn => fn(state.data)));
-setInterval(() => !document.hidden && load(), 30e3);
+setInterval(() => !document.hidden && load(), REFRESH_MS);
 setInterval(tickLive, 1000);
 
 build();
 syncControls();
-load();
+syncThemeControl();
+initNav();
+Promise.race([document.fonts.load(`500 11px "Hanken Grotesk"`), new Promise(r => setTimeout(r, 1500))]).finally(load);
