@@ -1,0 +1,114 @@
+# claude-dashboard
+
+A local dashboard for your Claude Code use and what it produces: tokens, cost,
+sessions, plan quota per account, tools, pull requests, time to merge, and
+artifacts. One Python process with no dependencies outside the standard
+library. It reads what is already on your machine, stores it in SQLite, and
+serves one page on `127.0.0.1`.
+
+```console
+$ make install        # run at login as a launchd agent
+running at http://127.0.0.1:7878, log in ~/Library/Logs/claude-dashboard.log
+```
+
+Or `make run` to serve in the foreground.
+
+## What it shows
+
+Every panel follows one filter row: time range (24h, 7d, 30d, 90d, 1y), seat
+(account), and project. Each tile compares with the period before.
+
+| Section | Panels |
+|---|---|
+| Overview | API-equivalent cost, tokens, output tokens, cache hit rate, sessions, prompts, agent working time, tool calls and failures, PRs merged, median time to merge, reviews given, artifact publishes |
+| Seats | Per account: the 5-hour window, the weekly limit, per-model weekly limits, and extra usage spent, now and over time |
+| Tokens and cost | Cost by model, output tokens by model, prompt tokens (cache read, cache write, uncached), a model table |
+| Activity | Active sessions, prompts and slash commands, agent working time, a weekday-by-hour prompt heatmap, projects, recent sessions (click a row to copy `claude --resume <id>`) |
+| Tools | Tool calls (main thread and subagents), top tools with failure rates, shell commands, skills, MCP servers, subagent types |
+| Pull requests | PRs merged (with and without the Claude Code line), one dot per merged PR for time to merge, the spread of merge times, reviews given, org-wide merged PRs per week, my open PRs, PRs merged in the range |
+| Artifacts | Publishes over time (new and updated), the artifacts with their sessions |
+
+Charts have a table view, and the crosshair is shared across charts.
+
+## Where the data comes from
+
+| Data | Source | Refreshed |
+|---|---|---|
+| Tokens, models, tool calls, turns, compactions, sessions, artifacts | Claude Code transcripts in `~/.claude/projects` (and any `~/.claude-N/projects` that is not a link to it) | every 15 s, new bytes only |
+| Prompts | `~/.claude/history.jsonl`, which reaches further back than transcripts | every 15 s |
+| Which account ran a session | the `session-owner` record in each transcript, matched to each login's `.claude.json` | every 10 min |
+| Plan quota per account | the per-account cache that Claude Code's status line, `claude-usage` and `claude-account` keep in `$TMPDIR` | read every 60 s |
+| Pull requests and reviews | GitHub search through `gh api graphql` | every 10 min, after a 24-month backfill |
+| Org adoption | GitHub search counts for the configured org | every 6 h |
+
+Notes on what the numbers mean:
+
+- **Cost** is what the tokens would cost at API list prices
+  (`claude_dashboard/config.py`). On a subscription it is not what you paid.
+  Per-session totals match Claude Code's own per-session cost records: the
+  median ratio is 1.00 for Opus 5.5 and 0.99 for Fable 5.1 and 5.2.
+- **Quota** history starts when the dashboard first runs, and it fills in only
+  while the dashboard runs. The dashboard never calls the usage endpoint
+  itself. When every cache is more than 5 minutes old it runs
+  `claude-account list`, which refreshes a cache only when it is more than a
+  minute old. This needs
+  [claude-account-failover](https://github.com/cburmeister/claude-account-failover);
+  without it the dashboard only reads the caches.
+- **Time to merge** is from opened to merged. Draft PRs count from when they
+  were opened. The tile also shows ready-to-merge time and time to first
+  review by someone else.
+- **Says Claude Code** means the PR description contains "Claude Code" or a
+  `Co-Authored-By: Claude` line. A PR whose author removed that line counts as
+  "Other".
+- **Artifacts** come from Artifact tool calls and `publish-artifact` runs in
+  Claude Code transcripts. Artifacts made on claude.ai are not included.
+- **Seats across the org** (seat assignment and activity for everyone) are not
+  included: that data comes from the Claude admin console. On the Team plan it
+  has no API.
+
+## Configuration
+
+Optional, in `~/.config/claude-dashboard/config.json`. Environment variables
+`CLAUDE_DASHBOARD_<NAME>` override the file.
+
+```json
+{
+  "github_org": "your-org",
+  "port": 7878,
+  "github_backfill_months": 24
+}
+```
+
+| Key | Default | Meaning |
+|---|---|---|
+| `github_org` | empty | Org for the weekly adoption chart. Empty skips it. |
+| `port`, `host` | `7878`, `127.0.0.1` | Where the page is served |
+| `data_dir` | `~/.local/share/claude-dashboard` | The SQLite file |
+| `github_backfill_months` | `24` | How far back the first PR sync reaches |
+
+## Cost of running it
+
+- The first run reads all transcripts in a few seconds, on a pool of
+  processes. In testing, 2.7 GB took 1.8 s. After that, a rescan checks file
+  sizes and reads only new lines, usually in under 0.1 s.
+- Tool results hold most of the transcript bytes. They are parsed only when
+  they carry an error flag or an artifact link.
+- A dashboard request runs its queries in 50–350 ms. Answers are cached for
+  10 s per filter set, and gzipped to about 20 KB. The page refreshes every
+  30 s and pauses while its tab is hidden.
+
+## Layout
+
+```
+claude_dashboard/
+  transcripts.py   transcript and history ingest
+  seats.py         quota cache readings
+  github.py        PRs, reviews, org adoption
+  api.py           the queries behind /api/dashboard
+  server.py        HTTP server and the background collector
+  config.py        settings and the price table
+web/               the page: index.html, app.js, style.css, uPlot 1.6.31
+tests/             python3 -m unittest discover -s tests
+```
+
+`make uninstall` removes the launchd agent. The data stays in `data_dir`.
