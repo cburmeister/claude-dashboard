@@ -16,7 +16,7 @@ from concurrent.futures import ProcessPoolExecutor
 from datetime import datetime
 from pathlib import Path
 
-from . import config
+from . import config, db
 
 ARTIFACT_URL = re.compile(rb"https://claude\.ai/(?:code/)?artifact/[A-Za-z0-9-]+")
 ARTIFACT_TOOLS = {"Artifact", "mcp__main__Artifact"}
@@ -289,11 +289,14 @@ def ingest_transcripts(conn, workers=None):
             results = list(pool.map(_work, work, chunksize=4))
     else:
         results = [_work(j) for j in work]
+    written = [m[2] for _, rows, _ in results if rows for m in rows["messages"] if m[2] is not None]
     with conn:
         # Tool calls first, so a result in a later file can find its call.
         for path, rows, new_offset in results:
             if rows:
                 write(conn, rows)
+        if written:
+            db.refresh_hours(conn, min(written))
         for path, rows, new_offset in results:
             st = stats[path]
             conn.execute("INSERT OR REPLACE INTO files VALUES (?,?,?,?,?)",

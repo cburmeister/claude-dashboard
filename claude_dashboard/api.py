@@ -9,7 +9,7 @@ import statistics
 import time
 from datetime import datetime, timedelta
 
-from . import config, seats, supervisor
+from . import config, db, seats, supervisor
 
 RANGES = {
     # key: (span, bucket unit, bucket size in units)
@@ -115,6 +115,23 @@ def bucketize(rows, starts, end, ncols):
     return out
 
 
+def responses(q, a, b):
+    """Responses in [a, b) as hourly rows: h, session_id, model, sidechain, n (responses), cost, output, input,
+    cache_read, cache_5m, cache_1h, thinking, context (peak), first, last. Whole hours come from message_hours;
+    the partial hours at either edge come from messages, so the window stays exact."""
+    sf, sa = q.sessions()
+    raw = f"""SELECT ts / {db.HOUR_MS} h, session_id, model, sidechain, 1 n, cost, output, input, cache_read,
+        cache_5m, cache_1h, thinking, context, ts first, ts last FROM messages WHERE"""
+    ha, hb = -(-a // db.HOUR_MS), b // db.HOUR_MS
+    if ha >= hb:
+        return f"{raw} ts >= ? AND ts < ?{sf}", [a, b] + sa
+    return (f"""SELECT h, nullif(session_id, '') session_id, nullif(model, '') model, sidechain, n, cost, output,
+        input, cache_read, cache_5m, cache_1h, thinking, context, first, last FROM message_hours
+        WHERE h >= ? AND h < ?{sf}
+        UNION ALL {raw} ((ts >= ? AND ts < ?) OR (ts >= ? AND ts < ?)){sf}""",
+            [ha, hb] + sa + [a, ha * db.HOUR_MS, hb * db.HOUR_MS, b] + sa)
+
+
 def bucket_index(starts, end, t):
     if t is None or t >= end:
         return None
@@ -148,11 +165,12 @@ def kpis(conn, q, a, b):
     sf, sa = q.sessions()
     pf, pa = q.prompts()
     rf, ra = q.repos()
+    resp, resp_args = responses(q, a, b)
     m = conn.execute(f"""SELECT sum(cost) cost, sum(output) output,
         sum(input + output + cache_read + cache_5m + cache_1h) tokens,
         sum(cache_read) cache_read, sum(input + cache_read + cache_5m + cache_1h) prompt_tokens,
         count(DISTINCT CASE WHEN sidechain = 0 THEN session_id END) sessions
-        FROM messages WHERE ts >= ? AND ts < ?{sf}""", [a, b] + sa).fetchone()
+        FROM ({resp})""", resp_args).fetchone()
     prompts = conn.execute(f"SELECT count(*) FROM prompts WHERE kind = 'prompt' AND ts >= ? AND ts < ?{pf}",
                            [a, b] + pa).fetchone()[0]
     busy = conn.execute(f"SELECT sum(duration_ms) FROM turns WHERE ts >= ? AND ts < ?{sf}", [a, b] + sa).fetchone()[0]
@@ -192,14 +210,13 @@ def series(conn, q, starts, end):
     n = len(starts)
     hour = "ts / 3600000"
 
-    tok = bucketize(conn.execute(f"""SELECT {hour} h, sum(input), sum(output), sum(cache_read),
-        sum(cache_5m + cache_1h), sum(thinking) FROM messages WHERE ts >= ? AND ts < ?{sf} GROUP BY h""",
-                                 [a, end] + sa), starts, end, 5)
+    resp, resp_args = responses(q, a, end)
+    tok = bucketize(conn.execute(f"""SELECT h, sum(input), sum(output), sum(cache_read),
+        sum(cache_5m + cache_1h), sum(thinking) FROM ({resp}) GROUP BY h""", resp_args), starts, end, 5)
 
     # Cost and output tokens per model.
     per_model = {}
-    for h, model, c, o in conn.execute(f"""SELECT {hour} h, model, sum(cost), sum(output) FROM messages
-            WHERE ts >= ? AND ts < ?{sf} GROUP BY h, model""", [a, end] + sa):
+    for h, model, c, o in conn.execute(f"SELECT h, model, sum(cost), sum(output) FROM ({resp}) GROUP BY h, model", resp_args):
         name = model_name(model)
         cost_s, out_s = per_model.setdefault(name, ([0] * n, [0] * n))
         i = bucket_index(starts, end, h * 3_600_000)
@@ -210,8 +227,7 @@ def series(conn, q, starts, end):
 
     # Distinct sessions with any main-thread activity per bucket.
     active = [set() for _ in range(n)]
-    for h, sid in conn.execute(f"""SELECT DISTINCT {hour} h, session_id FROM messages
-            WHERE sidechain = 0 AND ts >= ? AND ts < ?{sf}""", [a, end] + sa):
+    for h, sid in conn.execute(f"SELECT DISTINCT h, session_id FROM ({resp}) WHERE sidechain = 0", resp_args):
         i = bucket_index(starts, end, h * 3_600_000)
         if i is not None:
             active[i].add(sid)
@@ -287,9 +303,10 @@ def breakdowns(conn, q, a, b):
     tsf, _ = q.sessions("t.session_id")
     pf, pa = q.prompts()
     by_model = {}
-    for row in conn.execute(f"""SELECT model, count(*) n, sum(input) input, sum(output) output,
+    resp, resp_args = responses(q, a, b)
+    for row in conn.execute(f"""SELECT model, sum(n) n, sum(input) input, sum(output) output,
             sum(cache_read) cache_read, sum(cache_5m + cache_1h) cache_write, sum(cost) cost, sum(thinking) thinking
-            FROM messages WHERE ts >= ? AND ts < ?{sf} GROUP BY model""", [a, b] + sa):
+            FROM ({resp}) GROUP BY model""", resp_args):
         d = by_model.setdefault(model_name(row["model"]), {"model": model_name(row["model"]), "messages": 0,
                                                             "input": 0, "output": 0, "cache_read": 0,
                                                             "cache_write": 0, "cost": 0.0, "thinking": 0})
@@ -299,10 +316,9 @@ def breakdowns(conn, q, a, b):
 
     projects = [dict(r) for r in conn.execute(f"""
         SELECT coalesce(s.project, 'unknown') project, count(DISTINCT m.session_id) sessions,
-               sum(m.cost) cost, sum(m.output) output, count(*) messages
-        FROM messages m LEFT JOIN sessions s USING (session_id)
-        WHERE m.ts >= ? AND m.ts < ?{msf}
-        GROUP BY 1 ORDER BY cost DESC LIMIT 25""", [a, b] + sa)]
+               sum(m.cost) cost, sum(m.output) output, sum(m.n) messages
+        FROM ({resp}) m LEFT JOIN sessions s USING (session_id)
+        GROUP BY 1 ORDER BY cost DESC LIMIT 25""", resp_args)]
     busy = dict(conn.execute(f"""SELECT coalesce(s.project, 'unknown'), sum(t.duration_ms) / 3600000.0
         FROM turns t LEFT JOIN sessions s USING (session_id) WHERE t.ts >= ? AND t.ts < ?
         {tsf} GROUP BY 1""", [a, b] + sa))
@@ -312,9 +328,8 @@ def breakdowns(conn, q, a, b):
     accounts = [dict(r) for r in conn.execute(f"""
         SELECT a.n account, count(DISTINCT m.session_id) sessions, sum(m.cost) cost, sum(m.output) output,
                sum(m.input + m.output + m.cache_read + m.cache_5m + m.cache_1h) tokens
-        FROM messages m JOIN sessions s USING (session_id) LEFT JOIN accounts a ON a.uuid = s.account
-        WHERE m.ts >= ? AND m.ts < ?{msf}
-        GROUP BY 1 ORDER BY a.n""", [a, b] + sa)]
+        FROM ({resp}) m JOIN sessions s USING (session_id) LEFT JOIN accounts a ON a.uuid = s.account
+        GROUP BY 1 ORDER BY a.n""", resp_args)]
 
     def tool_rows(where, col="name", limit=15):
         return [dict(r) for r in conn.execute(f"""SELECT {col} label, count(*) n, sum(is_error) errors
@@ -343,19 +358,20 @@ def breakdowns(conn, q, a, b):
 def tables(conn, q, a, b):
     sf, sa = q.sessions()
     rf, ra = q.repos()
+    resp, resp_args = responses(q, a, b)
     recent = [dict(r) for r in conn.execute(f"""
-        WITH m AS (
-          SELECT session_id, min(ts) first, max(ts) last, sum(cost) cost, sum(output) output,
+        WITH r AS ({resp}), m AS (
+          SELECT session_id, min(first) first, max(last) last, sum(cost) cost, sum(output) output,
                  max(context) context, group_concat(DISTINCT model) models
-          FROM messages WHERE ts >= ? AND ts < ?{sf} GROUP BY session_id)
+          FROM r GROUP BY session_id)
         SELECT m.*, (SELECT min(ts) FROM messages x WHERE x.session_id = m.session_id) started,
           s.title, s.project, s.branch, s.lines_added, s.lines_removed, acc.n account,
           (SELECT count(*) FROM tool_calls t WHERE t.session_id = m.session_id AND t.ts >= ? AND t.ts < ?) tools,
           (SELECT sum(duration_ms) FROM turns u WHERE u.session_id = m.session_id AND u.ts >= ? AND u.ts < ?) busy,
           (SELECT count(*) FROM events e WHERE e.session_id = m.session_id AND e.kind = 'compaction') compactions
         FROM m LEFT JOIN sessions s USING (session_id) LEFT JOIN accounts acc ON acc.uuid = s.account
-        WHERE m.session_id IN (SELECT session_id FROM messages WHERE sidechain = 0 AND ts >= ? AND ts < ?)
-        ORDER BY m.last DESC LIMIT 60""", [a, b] + sa + [a, b, a, b, a, b])]
+        WHERE m.session_id IN (SELECT session_id FROM r WHERE sidechain = 0)
+        ORDER BY m.last DESC LIMIT 60""", resp_args + [a, b, a, b])]
     for r in recent:
         r["models"] = sorted({model_name(x) for x in (r["models"] or "").split(",") if x})
 
@@ -430,9 +446,9 @@ def health(conn):
 
 
 def filters(conn):
-    projects = [r[0] for r in conn.execute("""SELECT s.project FROM messages m JOIN sessions s USING (session_id)
-        WHERE m.ts >= ? AND s.project IS NOT NULL GROUP BY 1 ORDER BY sum(m.cost) DESC LIMIT 40""",
-                                           [ms(datetime.now() - timedelta(days=90))])]
+    r, ra = responses(Q(), ms(datetime.now() - timedelta(days=90)), ms(datetime.now()) + db.HOUR_MS)
+    projects = [row[0] for row in conn.execute(f"""SELECT s.project FROM ({r}) m JOIN sessions s USING (session_id)
+        WHERE s.project IS NOT NULL GROUP BY 1 ORDER BY sum(m.cost) DESC LIMIT 40""", ra)]
     accounts = [dict(r) for r in conn.execute("SELECT n, email, role FROM accounts ORDER BY n")]
     return {"projects": projects, "accounts": accounts}
 
@@ -440,13 +456,13 @@ def filters(conn):
 def group_series(conn, q, starts, end):
     """Cost and output tokens per bucket by seat and by project. The top seats and projects by
     cost keep their own series; the rest fold into "Other"."""
-    msf, ma = q.sessions("m.session_id")
+    r, ra = responses(q, starts[0], end)
     n = len(starts)
     by_seat, by_project = {}, {}
-    for h, project, seat, c, o in conn.execute(f"""SELECT m.ts / 3600000 h, s.project, a.n, sum(m.cost), sum(m.output)
-            FROM messages m LEFT JOIN sessions s ON s.session_id = m.session_id
+    for h, project, seat, c, o in conn.execute(f"""SELECT m.h, s.project, a.n, sum(m.cost), sum(m.output)
+            FROM ({r}) m LEFT JOIN sessions s ON s.session_id = m.session_id
             LEFT JOIN accounts a ON a.uuid = s.account
-            WHERE m.ts >= ? AND m.ts < ?{msf} GROUP BY h, s.project, a.n""", [starts[0], end] + ma):
+            GROUP BY m.h, s.project, a.n""", ra):
         i = bucket_index(starts, end, h * 3_600_000)
         if i is None:
             continue

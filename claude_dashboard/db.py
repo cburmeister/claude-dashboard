@@ -3,6 +3,9 @@ import sqlite3
 
 from . import config
 
+HOUR_MS = 3_600_000
+HOURS_VERSION = "1"
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
 
@@ -18,6 +21,15 @@ CREATE TABLE IF NOT EXISTS messages (
   thinking INTEGER, web_search INTEGER, fast INTEGER, cost REAL, context INTEGER
 );
 CREATE INDEX IF NOT EXISTS messages_ts ON messages(ts);
+
+-- Responses summed per hour, session, model and thread. Most reads use this instead of messages;
+-- refresh_hours() keeps it in step after each import.
+CREATE TABLE IF NOT EXISTS message_hours (
+  h INTEGER NOT NULL, session_id TEXT NOT NULL, model TEXT NOT NULL, sidechain INTEGER NOT NULL,
+  n INTEGER, cost REAL, output INTEGER, input INTEGER, cache_read INTEGER, cache_5m INTEGER, cache_1h INTEGER,
+  thinking INTEGER, context INTEGER, first INTEGER, last INTEGER,
+  PRIMARY KEY (h, session_id, model, sidechain)
+) WITHOUT ROWID;
 DROP INDEX IF EXISTS messages_session;
 CREATE INDEX IF NOT EXISTS messages_session_ts ON messages(session_id, ts);
 
@@ -31,7 +43,8 @@ CREATE TABLE IF NOT EXISTS tool_calls (
   id TEXT PRIMARY KEY, session_id TEXT, ts INTEGER, name TEXT, detail TEXT, arg TEXT,
   sidechain INTEGER, is_error INTEGER DEFAULT 0
 );
-CREATE INDEX IF NOT EXISTS tool_calls_ts ON tool_calls(ts);
+DROP INDEX IF EXISTS tool_calls_ts;
+CREATE INDEX IF NOT EXISTS tool_calls_ts_cover ON tool_calls(ts, name, detail, sidechain, is_error, session_id);
 CREATE INDEX IF NOT EXISTS tool_calls_session ON tool_calls(session_id);
 
 -- How long the agent worked on each turn (system turn_duration records).
@@ -101,7 +114,27 @@ def connect():
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA synchronous=NORMAL")
     conn.executescript(SCHEMA)
+    if get_meta(conn, "hours_version") != HOURS_VERSION:
+        with conn:
+            refresh_hours(conn)
+            set_meta(conn, "hours_version", HOURS_VERSION)
     return conn
+
+
+def refresh_hours(conn, since=None):
+    """Recompute message_hours from the hour that holds `since` onward, or entirely."""
+    if since is None:
+        conn.execute("DELETE FROM message_hours")
+        where, args = "", []
+    else:
+        hour = since // HOUR_MS
+        conn.execute("DELETE FROM message_hours WHERE h >= ?", (hour,))
+        where, args = " AND ts >= ?", [hour * HOUR_MS]
+    conn.execute(f"""INSERT INTO message_hours
+        SELECT ts / {HOUR_MS}, coalesce(session_id, ''), coalesce(model, ''), coalesce(sidechain, 0), count(*),
+               sum(cost), sum(output), sum(input), sum(cache_read), sum(cache_5m), sum(cache_1h), sum(thinking),
+               max(context), min(ts), max(ts)
+        FROM messages WHERE ts IS NOT NULL{where} GROUP BY 1, 2, 3, 4""", args)
 
 
 def get_meta(conn, key, default=None):

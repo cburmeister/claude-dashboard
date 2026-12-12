@@ -104,8 +104,12 @@ Optional, in `~/.config/claude-dashboard/config.json`. Environment variables
   sizes and reads only new lines, usually in under 0.1 s.
 - Tool results hold most of the transcript bytes. They are parsed only when
   they carry an error flag or an artifact link.
-- A dashboard request runs its queries in 50–350 ms. Answers are cached for
-  10 s per filter set, and gzipped to about 20 KB. By default the page
+- Most queries read an hourly summary of the responses (about 30 times
+  fewer rows), plus the raw responses for the partial hours at either edge
+  of the range, so the window stays exact. Each import refreshes the summary
+  from the earliest hour it touched. A dashboard request runs its queries in
+  about 20 ms for 24 hours, 40 ms for 7 days and 140 ms for a year. Answers
+  are cached for 10 s per filter set, and gzipped to 40–80 KB. By default the page
   refreshes when you come back to its tab or window, at most once every 10 s.
   The setting in the top bar switches it to every 30 s, 1 minute or 5 minutes
   while the tab is visible, or to manual only; the browser remembers it.

@@ -1,4 +1,5 @@
 import json
+import sqlite3
 import tempfile
 import unittest
 from datetime import datetime, timedelta, timezone
@@ -124,6 +125,29 @@ class ApiHelpersTest(unittest.TestCase):
         out = api.downsample(pts, 70_000)
         self.assertLessEqual(len(out), 400)
         self.assertTrue(all(v == 6.0 for _, v in out[:-1]))
+
+
+class HourlyTest(unittest.TestCase):
+    def test_responses_match_raw_rows_for_any_window(self):
+        conn = sqlite3.connect(":memory:")
+        conn.executescript(db.SCHEMA)
+        base = 1_800_000_000_000 - 1_800_000_000_000 % db.HOUR_MS
+        row = lambda i: (f"m{i}", f"s{i % 3}", base + i * 7 * 60_000, "claude-opus-5-5", i % 2,
+                         1, 2, 3, 4, 5, 6, 0, 0, 0.5 + i, 100 + i)
+        insert = "INSERT OR REPLACE INTO messages VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)"
+        conn.executemany(insert, [row(i) for i in range(60)])
+        db.refresh_hours(conn)
+        conn.executemany(insert, [row(i) for i in range(50, 90)])
+        db.refresh_hours(conn, base + 50 * 7 * 60_000)
+        windows = [(base + 13 * 60_000, base + 5 * db.HOUR_MS + 1), (base, base + 2 * db.HOUR_MS),
+                   (base + 61_000, base + 1_000_000), (base, base + 12 * db.HOUR_MS)]
+        for a, b in windows:
+            r, ra = api.responses(api.Q(), a, b)
+            got = conn.execute(f"SELECT sum(n), sum(cost), count(DISTINCT session_id), max(context) FROM ({r})",
+                               ra).fetchone()
+            want = conn.execute("""SELECT count(*), sum(cost), count(DISTINCT session_id), max(context)
+                FROM messages WHERE ts >= ? AND ts < ?""", [a, b]).fetchone()
+            self.assertEqual(got, want, (a - base, b - base))
 
 
 class SupervisorTest(unittest.TestCase):
