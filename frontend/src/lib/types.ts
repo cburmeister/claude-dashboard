@@ -150,6 +150,7 @@ export type Dashboard = {
   previous: Kpis
   series: Series
   previous_series?: PreviousSeries
+  deep?: Deep
   breakdowns: {
     models: { model: string; messages: number; output: number; cache_read: number; cost: number }[]
     projects: { project: string; sessions: number; cost: number; output: number; busy_hours: number }[]
@@ -181,4 +182,39 @@ export function isDashboard(v: unknown): v is Dashboard {
   const d = v as Record<string, unknown>
   return Array.isArray(d.x) && typeof d.kpis === "object" && typeof d.series === "object"
     && typeof d.breakdowns === "object" && typeof d.tables === "object" && typeof d.seats === "object"
+}
+
+export type TimelineSession = {
+  session_id: string
+  first: number
+  last: number
+  cost: number
+  output: number
+  context: number | null
+  models: string[]
+  title: string | null
+  project: string | null
+  branch: string | null
+  entrypoint: string | null
+  lines_added: number | null
+  lines_removed: number | null
+  seat: number | null
+  compactions: number
+  spans: [number, number][]
+  live: boolean
+}
+
+export type Deep = {
+  timeline: { slot: number; sessions: TimelineSession[]; live: string[] }
+  calendar: { days: number[]; cost: number[]; prompts: number[]; sessions: number[]; cost_since: number | null; prompts_since: number | null }
+  pr_weeks: { weeks: number[]; claude: number[]; other: number[]; reviews: number[] }
+  trouble: {
+    api_errors: { ts: number; message: string }[]
+    compactions: number
+    compacted_sessions: number
+    context_bins: { label: string; n: number }[]
+    entrypoints: { entrypoint: string; sessions: number; cost: number }[]
+    lines_added: number
+    lines_removed: number
+  }
 }

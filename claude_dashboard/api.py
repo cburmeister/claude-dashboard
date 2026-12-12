@@ -494,6 +494,11 @@ def previous_series(conn, q, starts, end):
     }
 
 
+def deep(conn, q, a, now):
+    from . import views  # views reads this module's helpers
+    return views.build(conn, q, a, now, now)
+
+
 def dashboard(conn, range_key="7d", account=None, project=None, status=None, unit=None):
     range_key = range_key if range_key in RANGES else "7d"
     q = Q(account, project)
@@ -508,6 +513,7 @@ def dashboard(conn, range_key="7d", account=None, project=None, status=None, uni
         "kpis": kpis(conn, q, a, now), "previous": kpis(conn, q, a - span, a),
         "series": {**series(conn, q, starts, end), **group_series(conn, q, starts, end)},
         "previous_series": previous_series(conn, q, starts, end),
+        "deep": deep(conn, q, a, now),
         "breakdowns": breakdowns(conn, q, a, now),
         "tables": tables(conn, q, a, now),
         "seats": seat_section(conn, q, a, now),

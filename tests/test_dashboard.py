@@ -160,6 +160,15 @@ class EndToEndTest(unittest.TestCase):
                 self.assertEqual(sum(sum(v) for v in d["series"]["cost_by_model"].values()), k["cost"])
                 self.assertAlmostEqual(sum(sum(v) for v in d["series"]["cost_by_project"].values()), k["cost"])
                 self.assertEqual(len(d["previous_series"]["cost"]), len(d["x"]))
+                deep = d["deep"]
+                (s,) = deep["timeline"]["sessions"]
+                self.assertEqual((s["session_id"], s["live"], deep["timeline"]["live"]), ("s1", True, ["s1"]))
+                self.assertTrue(s["spans"] and all(a < b for a, b in s["spans"]))
+                self.assertAlmostEqual(sum(deep["calendar"]["cost"]), k["cost"], delta=0.01)
+                self.assertEqual(sum(deep["calendar"]["prompts"]), 1)
+                self.assertEqual(datetime.fromtimestamp(deep["calendar"]["days"][0] / 1000).weekday(), 0)
+                self.assertEqual(len(deep["pr_weeks"]["weeks"]), 104)
+                self.assertEqual(deep["trouble"]["compactions"], 1)
                 json.dumps(d)  # the payload serializes
 
 

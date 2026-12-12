@@ -12,7 +12,7 @@ import type { Dashboard } from "@/lib/types"
 
 export type View = "bars" | "lines" | "area" | "share"
 
-export const VIEWS: { value: View; label: string; icon: typeof ChartArea }[] = [
+const VIEWS: { value: View; label: string; icon: typeof ChartArea }[] = [
   { value: "bars", label: "Stacked bars", icon: ChartColumnStacked },
   { value: "lines", label: "Lines", icon: ChartSpline },
   { value: "area", label: "Stacked area", icon: ChartArea },

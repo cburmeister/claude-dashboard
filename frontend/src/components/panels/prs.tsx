@@ -1,19 +1,16 @@
 import { Area, AreaChart, CartesianGrid, LabelList, ReferenceLine, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from "recharts"
 import { ChartContainer } from "@/components/ui/chart"
-import { Badge } from "@/components/ui/badge"
-import { ChartCard, DataTable, Empty, Legend, RankList, axisTick, type Fmt, type SeriesDef } from "@/components/charts/kit"
-import { TimeCard } from "@/components/charts/time-chart"
+import { ChartCard, Empty, Legend, axisTick } from "@/components/charts/kit"
 import { dayLabel, fmt } from "@/lib/format"
 import type { Dashboard, MergedPr, OpenPr } from "@/lib/types"
 
-const intFmt: Fmt = (v, full) => (full ? fmt.int(v) : fmt.compact(v))
 const HOUR_TICKS: [number, string][] = [[1 / 60, "1m"], [0.25, "15m"], [1, "1h"], [4, "4h"], [24, "1d"], [168, "7d"], [720, "30d"], [8760, "1y"]]
 const SAYS = { key: "claude", label: "Says Claude Code", color: "var(--chart-1)" }
 const OTHER = { key: "other", label: "Other", color: "var(--chart-other)" }
 const prName = (r: { repo: string; number: number; title: string }) => `${r.repo.split("/").pop()}#${r.number} ${r.title}`
 const safeUrl = (u: string) => (/^https:\/\/[^\s"'<>]+$/.test(u) ? u : undefined)
 
-function PrLink({ r }: { r: OpenPr | MergedPr }) {
+export function PrLink({ r }: { r: OpenPr | MergedPr }) {
   const href = safeUrl(r.url)
   return href
     ? <a href={href} target="_blank" rel="noopener noreferrer" className="text-link hover:underline" title={r.title}>{prName(r)}</a>
@@ -23,7 +20,7 @@ function PrLink({ r }: { r: OpenPr | MergedPr }) {
 type Dot = { t: number; h: number; name: string }
 
 /** One dot per merged PR on a log scale of hours, with the median as a dashed reference line. */
-function TimeToMerge({ d }: { d: Dashboard }) {
+export function TimeToMerge({ d }: { d: Dashboard }) {
   const pts = d.series.ttm_points
   const said: Dot[] = pts.filter(p => p[2]).map(p => ({ t: p[0], h: p[1], name: p[3] }))
   const other: Dot[] = pts.filter(p => !p[2]).map(p => ({ t: p[0], h: p[1], name: p[3] }))
@@ -81,7 +78,7 @@ function TimeToMerge({ d }: { d: Dashboard }) {
 }
 
 /** The share of the org's merged PRs that say Claude Code, week by week, with the latest full week labelled. */
-function Adoption({ d }: { d: Dashboard }) {
+export function Adoption({ d }: { d: Dashboard }) {
   const weeks = d.org.weeks
   if (!d.org.org) {
     return <ChartCard title="Claude Code share of org PRs"><Empty>Set github_org in the config to chart this.</Empty></ChartCard>
@@ -144,42 +141,3 @@ function Adoption({ d }: { d: Dashboard }) {
   )
 }
 
-export function PullRequests({ d }: { d: Dashboard }) {
-  const merged: SeriesDef[] = [
-    { ...SAYS, values: d.series.prs_merged_claude },
-    { ...OTHER, values: d.series.prs_merged_other },
-  ]
-  const reviews: SeriesDef[] = [{ key: "reviews", label: "Reviews", color: "var(--chart-1)", values: d.series.reviews_given }]
-  return (
-    <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-6">
-      <TimeCard id="prs-merged" className="xl:col-span-3" title="PRs merged" d={d} series={merged} fmt={intFmt} compare={d.previous_series?.prs_merged}
-        description={`${fmt.int(d.kpis.prs_merged)} merged and ${fmt.int(d.kpis.prs_opened)} opened in this range.`} />
-      <div className="xl:col-span-3"><TimeToMerge d={d} /></div>
-      <div className="lg:col-span-2 xl:col-span-2"><Adoption d={d} /></div>
-      <ChartCard className="xl:col-span-2" title="Time to merge, spread" description="Opened to merged, my PRs merged in this range.">
-        <RankList fmt={fmt.int} rows={d.series.ttm_histogram.map(r => ({ label: r.label, n: r.n }))} />
-      </ChartCard>
-      <TimeCard id="reviews" className="xl:col-span-2" title="Reviews given" description="Other people's PRs I first reviewed."
-        d={d} series={reviews} fmt={intFmt} compare={d.previous_series?.reviews_given} views={["bars", "lines", "area"]} />
-      <ChartCard className="xl:col-span-3" title="My open PRs" description={`${d.tables.open_prs.length} open`}>
-        <DataTable rows={d.tables.open_prs} rowKey={r => r.url} sortKey="created"
-          columns={[
-            { key: "title", label: "PR", className: "max-w-80 truncate", sortValue: r => prName(r), render: r => <PrLink r={r} /> },
-            { key: "draft", label: "State", sortValue: r => r.draft, render: r => <Badge variant="secondary" className="text-xs font-medium">{r.draft ? "draft" : "ready"}</Badge> },
-            { key: "created", label: "Age", num: true, sortValue: r => -r.created, render: r => fmt.dur(Date.now() - r.created) },
-            { key: "reviews", label: "Reviews", num: true, sortValue: r => r.reviews, render: r => fmt.int(r.reviews) },
-            { key: "size", label: "+/−", num: true, sortValue: r => r.additions + r.deletions, render: r => `+${fmt.compact(r.additions)} −${fmt.compact(r.deletions)}` },
-          ]} />
-      </ChartCard>
-      <ChartCard className="xl:col-span-3" title="Merged in this range">
-        <DataTable rows={d.tables.merged_prs} rowKey={r => r.url} sortKey="merged"
-          columns={[
-            { key: "title", label: "PR", className: "max-w-80 truncate", sortValue: r => prName(r), render: r => <PrLink r={r} /> },
-            { key: "merged", label: "Merged", sortValue: r => r.merged, render: r => fmt.when(r.merged) },
-            { key: "ttm", label: "Open to merge", num: true, sortValue: r => r.merged - r.created, render: r => fmt.dur(r.merged - r.created) },
-            { key: "claude", label: "Claude Code", sortValue: r => r.claude, render: r => (r.claude ? "yes" : "no") },
-          ]} />
-      </ChartCard>
-    </div>
-  )
-}

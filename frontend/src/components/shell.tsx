@@ -13,13 +13,14 @@ import { control, segmented } from "@/components/controls"
 import { RANGES, type Dashboard, type Range, type Unit } from "@/lib/types"
 
 export const SECTIONS = [
-  { id: "overview", label: "Overview" },
-  { id: "seats", label: "Seats" },
-  { id: "tokens", label: "Spend" },
-  { id: "activity", label: "Activity" },
-  { id: "tools", label: "Tools" },
-  { id: "prs", label: "Pull requests" },
-  { id: "artifacts", label: "Artifacts" },
+  { id: "now", label: "Now" },
+  { id: "period", label: "This period" },
+  { id: "sessions", label: "Sessions" },
+  { id: "rhythm", label: "Rhythm" },
+  { id: "where", label: "Where it goes" },
+  { id: "shipping", label: "Shipping" },
+  { id: "health", label: "Health" },
+  { id: "history", label: "History" },
 ] as const
 
 const STALE_INTERVALS = 3
@@ -180,8 +181,8 @@ export function TopBar({ d, ready, filters, setFilter, fetchedAt, failing, mode,
   const seatName = (n: number) => (n === 1 ? "Seat 1 · home" : `Seat ${n}`)
   return (
     <header className="dark relative top-0 z-30 border-b bg-header text-foreground md:sticky">
-      <div className="border-b"><div className="mx-auto flex max-w-[1920px] flex-wrap items-center gap-x-6 px-4 md:h-12 md:flex-nowrap md:px-5">
-        <a href="#overview" className="flex h-12 items-center gap-2 rounded-md text-sm font-bold tracking-tight whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+      <div className="border-b"><div className="mx-auto flex max-w-[1680px] flex-wrap items-center gap-x-6 px-4 md:h-12 md:flex-nowrap md:px-5">
+        <a href="#now" className="flex h-12 items-center gap-2 rounded-md text-sm font-bold tracking-tight whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
           <Mark className="size-[18px]" />Claude dashboard
         </a>
         <nav aria-label="Sections" className="order-last -mx-4 w-[calc(100%+2rem)] overflow-x-auto px-2 scroll-fade-x md:order-none md:mx-0 md:h-full md:w-auto md:px-0">
@@ -199,7 +200,7 @@ export function TopBar({ d, ready, filters, setFilter, fetchedAt, failing, mode,
         </nav>
         <div className="ml-auto flex items-center gap-2"><ThemeSwitch /></div>
       </div></div>
-      <div className="mx-auto flex max-w-[1920px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 md:px-5">
+      <div className="mx-auto flex max-w-[1680px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 md:px-5">
         <span className="text-sm font-semibold whitespace-nowrap">{d ? scopeText(d) : "Last 7 days"}</span>
         <ToggleGroup size="sm" spacing={0.5} aria-label="Time range" value={[filters.range]}
           onValueChange={v => v[0] && setFilter("range", v[0] as Range)} className={segmented.group}>
@@ -223,12 +224,13 @@ export function TopBar({ d, ready, filters, setFilter, fetchedAt, failing, mode,
   )
 }
 
-export function Section({ id, title, note, children }: { id: string; title: string; note?: ReactNode; children: ReactNode }) {
+/** A section opens with its title and one sentence that says what its data shows. */
+export function Section({ id, title, lead, children }: { id: string; title: string; lead?: ReactNode; children: ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-h`} className="mt-8 first:mt-0">
-      <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 id={`${id}-h`} className="text-lg font-semibold tracking-tight">{title}</h2>
-        {note && <p className="text-[13px] text-muted-foreground">{note}</p>}
+    <section id={id} aria-labelledby={`${id}-h`} className="mt-12 first:mt-2">
+      <div className="mb-4 grid gap-1">
+        <h2 id={`${id}-h`} className="text-xl font-semibold tracking-tight">{title}</h2>
+        {lead && <p className="max-w-[90ch] text-[15px] text-muted-foreground">{lead}</p>}
       </div>
       <SectionBoundary name={title}>{children}</SectionBoundary>
     </section>
@@ -238,7 +240,7 @@ export function Section({ id, title, note, children }: { id: string; title: stri
 export function Footer({ d }: { d: Dashboard }) {
   const h = d.health
   return (
-    <footer className="numeric mx-auto grid w-full max-w-[1920px] gap-2 border-t px-4 pt-4 pb-8 text-xs text-muted-foreground md:px-5">
+    <footer className="numeric mx-auto grid w-full max-w-[1680px] gap-2 border-t px-4 pt-4 pb-8 text-xs text-muted-foreground md:px-5">
       <div className="flex flex-wrap gap-x-4 gap-y-1">
         {Object.entries(d.status).map(([name, st]) => (
           <span key={name} className={cn("inline-flex items-center gap-1.5", st.error && "text-critical")}>

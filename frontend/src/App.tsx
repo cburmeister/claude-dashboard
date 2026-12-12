@@ -1,37 +1,37 @@
 import { Skeleton } from "@/components/ui/skeleton"
 import { Toaster } from "@/components/ui/sonner"
 import { Footer, Section, TopBar } from "@/components/shell"
-import { Overview } from "@/components/sections/overview"
-import { Insights } from "@/components/sections/insights"
-import { QuotaTicker, Seats } from "@/components/sections/seats"
-import { Tokens } from "@/components/sections/tokens"
-import { Activity } from "@/components/sections/activity"
-import { Tools } from "@/components/sections/tools"
-import { PullRequests } from "@/components/sections/prs"
-import { Artifacts } from "@/components/sections/artifacts"
-import { fmt, RANGE_WORDS } from "@/lib/format"
+import { Now, nowSummary } from "@/components/story/now"
+import { Period, periodSummary } from "@/components/story/period"
+import { Sessions, sessionsSummary } from "@/components/story/sessions"
+import { Rhythm, rhythmSummary } from "@/components/story/rhythm"
+import { Where, whereSummary } from "@/components/story/where"
+import { Shipping, shippingSummary } from "@/components/story/shipping"
+import { Health, healthSummary } from "@/components/story/health"
+import { History, historySummary } from "@/components/story/history"
 import { useDashboard } from "@/lib/use-dashboard"
 import type { Dashboard } from "@/lib/types"
 
 function Loading() {
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
-      {[0, 1, 2, 3].map(i => <Skeleton key={i} className="h-72 rounded-xl" />)}
+    <div className="grid gap-4 pt-4">
+      <Skeleton className="h-8 w-80" />
+      <div className="grid gap-4 xl:grid-cols-2">{[0, 1, 2, 3].map(i => <Skeleton key={i} className="h-64 rounded-xl" />)}</div>
     </div>
   )
 }
 
-function Body({ d }: { d: Dashboard }) {
+function Story({ d, now }: { d: Dashboard; now: number }) {
   return (
     <>
-      <Section id="seats" title="Seats" note={d.seats.since ? `History since ${fmt.when(d.seats.since)}` : "No history yet"}>
-        <Seats d={d} />
-      </Section>
-      <Section id="tokens" title="Tokens and cost"><Tokens d={d} /></Section>
-      <Section id="activity" title="Activity"><Activity d={d} /></Section>
-      <Section id="tools" title="Tools"><Tools d={d} /></Section>
-      <Section id="prs" title="Pull requests"><PullRequests d={d} /></Section>
-      <Section id="artifacts" title="Artifacts"><Artifacts d={d} /></Section>
+      <Section id="now" title="Now" lead={nowSummary(d, now)}><Now d={d} /></Section>
+      <Section id="period" title="This period" lead={periodSummary(d)}><Period d={d} /></Section>
+      <Section id="sessions" title="Sessions" lead={sessionsSummary(d)}><Sessions d={d} /></Section>
+      <Section id="rhythm" title="Rhythm" lead={rhythmSummary(d)}><Rhythm d={d} /></Section>
+      <Section id="where" title="Where it goes" lead={whereSummary(d)}><Where d={d} /></Section>
+      <Section id="shipping" title="Shipping" lead={shippingSummary(d)}><Shipping d={d} /></Section>
+      <Section id="health" title="Health" lead={healthSummary(d)}><Health d={d} /></Section>
+      <Section id="history" title="History" lead={historySummary(d)}><History d={d} /></Section>
     </>
   )
 }
@@ -46,16 +46,9 @@ export function App() {
       <TopBar d={data} ready={data != null} filters={filters} setFilter={setFilter} fetchedAt={fetchedAt} failing={failing}
         mode={mode} setRefreshMode={setRefreshMode} refresh={refresh} refreshing={refreshing} />
       <main id="main" tabIndex={-1} aria-busy={loading}
-        className="mx-auto w-full max-w-[1920px] px-4 pt-4 pb-10 outline-none transition-opacity duration-200 data-[busy=true]:opacity-75 md:px-5"
+        className="mx-auto w-full max-w-[1680px] px-4 pt-6 pb-16 outline-none transition-opacity duration-200 data-[busy=true]:opacity-75 md:px-8"
         data-busy={loading && !!data}>
-        <Section id="overview" title="Overview" note={data ? `Change is against the previous ${RANGE_WORDS[data.range]}.` : undefined}>
-          <div className="grid gap-3">
-            {data && <QuotaTicker d={data} />}
-            <Overview d={data} />
-            {data && <Insights d={data} now={fetchedAt || data.now} />}
-          </div>
-        </Section>
-        {data ? <Body d={data} /> : <div className="mt-8"><Loading /></div>}
+        {data ? <Story d={data} now={fetchedAt || data.now} /> : <Loading />}
       </main>
       {data && <Footer d={data} />}
       <Toaster position="bottom-center" />

@@ -83,7 +83,7 @@ export function DataTable<R>({ columns, rows, sortKey, rowKey, onRow, maxHeight 
 
 export function Empty({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn("grid min-h-40 place-items-center rounded-lg border border-dashed px-4 py-6 text-center text-[13px] text-balance text-muted-foreground", className)}>
+    <div className={cn("grid min-h-40 place-items-center px-4 py-6 text-center text-[13px] text-balance text-muted-foreground", className)}>
       {children}
     </div>
   )
@@ -103,11 +103,11 @@ export function ChartCard({ title, description, action, table, children, classNa
   const [asTable, setAsTable] = useState(false)
   return (
     <Card className={cn("min-w-0 gap-3", className)}>
-      <CardHeader>
+      <CardHeader className="max-sm:grid-cols-1!">
         <CardTitle className="text-sm font-semibold">{title}</CardTitle>
         {description && <CardDescription className="text-[13px]">{description}</CardDescription>}
         {(action || table) && (
-          <CardAction className="flex items-center gap-2">
+          <CardAction className="flex flex-wrap items-center gap-2 max-sm:col-start-1! max-sm:row-span-1! max-sm:row-start-3! max-sm:mt-2 max-sm:justify-self-start!">
             {!asTable && action}
             {table && <TableToggle on={asTable} onChange={setAsTable} />}
           </CardAction>
