@@ -11,8 +11,6 @@
         const t = localStorage.getItem("theme")
         const dark = t === "dark" || (t !== "light" && matchMedia("(prefers-color-scheme: dark)").matches)
         document.documentElement.classList.toggle("dark", dark)
-        const s = localStorage.getItem("ui-style")
-        document.documentElement.dataset.uiStyle = /^(nova|vega|maia|lyra|mira|luma|sera|rhea)$/.test(s || "") ? s : "nova"
       } catch {}
     </script>
   </head>

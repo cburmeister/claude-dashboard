@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react"
-import { Activity, Coins, FileText, GitPullRequest, Gauge, LayoutDashboard, Monitor, Moon, Palette, RefreshCw, SquareTerminal, Sun } from "lucide-react"
+import { Activity, Coins, FileText, GitPullRequest, Gauge, LayoutDashboard, Monitor, Moon, RefreshCw, SquareTerminal, Sun } from "lucide-react"
 import { cn } from "@/lib/utils"
 import {
   Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader,
@@ -12,7 +12,6 @@ import { Separator } from "@/components/ui/separator"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { fmt, scopeText } from "@/lib/format"
 import { useTheme, type ThemeChoice } from "@/lib/theme"
-import { UI_STYLES, useUiStyle, type UiStyle } from "@/lib/ui-style"
 import { REFRESH_MODES, refreshEvery, useNow, type Filters, type RefreshMode } from "@/lib/use-dashboard"
 import { SectionBoundary } from "@/components/section-boundary"
 import { RANGES, type Dashboard, type Range } from "@/lib/types"
@@ -74,29 +73,6 @@ function ThemeSwitch() {
         </ToggleGroupItem>
       ))}
     </ToggleGroup>
-  )
-}
-
-function StyleSwitch() {
-  const { style, setStyle } = useUiStyle()
-  const items = UI_STYLES.map(s => ({ value: s.value, label: s.label }))
-  return (
-    <Select items={items} value={style} onValueChange={v => v && setStyle(v as UiStyle)}>
-      <SelectTrigger aria-label="shadcn style" title="shadcn style" size="sm" className="h-8 gap-1.5 bg-card">
-        <Palette className="size-3.5 text-muted-foreground" />
-        <SelectValue />
-      </SelectTrigger>
-      <SelectContent alignItemWithTrigger={false} align="end" className={MENU}>
-        {UI_STYLES.map(s => (
-          <SelectItem key={s.value} value={s.value}>
-            <span className="flex w-full items-baseline justify-between gap-4">
-              <span>{s.label}</span>
-              <span className="text-xs text-muted-foreground">{s.note}</span>
-            </span>
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
   )
 }
 
@@ -253,7 +229,6 @@ export function Topbar({ d, filters, setFilter, fetchedAt, failing, mode, setRef
         <FilterSelect label="Seat" value={filters.account} onChange={v => setFilter("account", v)}
           items={(d?.filters.accounts ?? []).map(a => ({ value: String(a.n), label: seatName(a.n) }))} />
         <ProjectPicker value={filters.project} onChange={v => setFilter("project", v)} projects={d?.filters.projects ?? []} />
-        <StyleSwitch />
         <ThemeSwitch />
       </div>
     </header>

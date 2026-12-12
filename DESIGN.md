@@ -12,8 +12,7 @@ serves as static files.
 
 | Part | Choice |
 |---|---|
-| Components | shadcn/ui, style `base-nova`, on Base UI. The generated components are in `src/components/ui` and are ours to edit. |
-| Style switch | The top bar previews the other shadcn styles live (`src/lib/ui-style.ts`, the end of `src/index.css`): each style's card and button corners, card spacing, shadows and type, taken from its registry classes and applied through the components' `data-slot` attributes and `--radius`. It does not regenerate the components; `npx shadcn init --preset <name> -b base --force` then `npx shadcn add <components> --overwrite` does. |
+| Components | shadcn/ui, style `base-maia` (soft and round: 2xl cards, pill buttons, roomier spacing), on Base UI. The generated components are in `src/components/ui`; two carry local edits to re-apply after a regenerate: the card's `shadow-(--shadow-card)` and the toaster reading the app theme instead of `next-themes`. To change style, set `style` in `components.json` and run `npx shadcn add <every component in src/components/ui> --overwrite`. |
 | Charts | Recharts, through shadcn's `ChartContainer`, so series colors are CSS variables and follow the theme with no redraw |
 | Styling | Tailwind CSS 4; the tokens are CSS variables in `src/index.css` |
 | Build | Vite 8 and TypeScript 7; `oxlint` for lint |
