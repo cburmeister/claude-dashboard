@@ -31,6 +31,9 @@
   --color-critical: var(--critical);
   --color-track: var(--track);
   --color-link: var(--link);
+  --color-control-hover: var(--control-hover);
+  --color-segment-hover: var(--segment-hover);
+  --color-segment-on: var(--segment-on);
   --color-ring: var(--ring);
   --color-input: var(--input);
   --color-border: var(--border);
@@ -87,6 +90,9 @@
   --ring: oklch(0.58 0.16 45);
   --track: oklch(0.94 0.004 275);
   --link: #1b64be;
+  --control-hover: color-mix(in oklch, var(--card), var(--foreground) 7%);
+  --segment-hover: color-mix(in oklch, var(--muted), var(--foreground) 6%);
+  --segment-on: var(--card);
 
   --sidebar: oklch(0.215 0.024 288);
   --sidebar-foreground: oklch(0.965 0.006 288);
@@ -143,6 +149,9 @@
   --ring: oklch(0.75 0.13 52);
   --track: oklch(0.255 0.007 275);
   --link: #6aabf1;
+  --control-hover: color-mix(in oklch, var(--card), var(--foreground) 10%);
+  --segment-hover: color-mix(in oklch, var(--muted), var(--foreground) 8%);
+  --segment-on: color-mix(in oklch, var(--muted), var(--foreground) 16%);
 
   --sidebar: oklch(0.118 0.008 280);
 

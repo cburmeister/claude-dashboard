@@ -14,6 +14,7 @@ import { fmt, scopeText } from "@/lib/format"
 import { useTheme, type ThemeChoice } from "@/lib/theme"
 import { REFRESH_MODES, refreshEvery, useNow, type Filters, type RefreshMode } from "@/lib/use-dashboard"
 import { SectionBoundary } from "@/components/section-boundary"
+import { control, segmented } from "@/components/controls"
 import { RANGES, type Dashboard, type Range } from "@/lib/types"
 
 export const SECTIONS = [
@@ -64,11 +65,11 @@ const THEMES: { value: ThemeChoice; label: string; icon: typeof Sun }[] = [
 function ThemeSwitch() {
   const { theme, setTheme } = useTheme()
   return (
-    <ToggleGroup aria-label="Theme" value={[theme]} spacing={0} variant="outline" size="sm"
+    <ToggleGroup aria-label="Theme" value={[theme]} spacing={0.5} size="sm"
       onValueChange={(v, e) => v[0] && setTheme(v[0] as ThemeChoice, (e.event.target as Element | null)?.closest("button"))}
-      className="bg-card">
+      className={segmented.group}>
       {THEMES.map(t => (
-        <ToggleGroupItem key={t.value} value={t.value} aria-label={t.label} title={t.label} className="px-2 text-muted-foreground aria-pressed:text-foreground">
+        <ToggleGroupItem key={t.value} value={t.value} aria-label={t.label} title={t.label} className={cn(segmented.item, "px-2.5")}>
           <t.icon className="size-3.5" />
         </ToggleGroupItem>
       ))}
@@ -134,11 +135,11 @@ function RefreshControl({ mode, setMode, refresh, refreshing }: {
   return (
     <span className="inline-flex items-center">
       <Button variant="ghost" size="icon-sm" aria-label="Refresh now" title="Refresh now" onClick={refresh} disabled={refreshing}
-        className="text-muted-foreground hover:text-foreground">
+        className={cn(control, "text-muted-foreground")}>
         <RefreshCw className={cn("size-3.5", refreshing && "animate-spin motion-reduce:animate-none")} />
       </Button>
       <Select items={items} value={mode} onValueChange={v => v && setMode(v as RefreshMode)}>
-        <SelectTrigger aria-label="Refresh" size="sm" className="h-7 border-transparent bg-transparent px-2 text-xs text-muted-foreground shadow-none hover:bg-accent hover:text-foreground dark:bg-transparent dark:hover:bg-accent">
+        <SelectTrigger aria-label="Refresh" size="sm" className={cn(control, "h-7 border-transparent bg-transparent px-2.5 text-xs text-muted-foreground shadow-none dark:bg-transparent")}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent alignItemWithTrigger={false} align="start" className={MENU}>
@@ -160,7 +161,7 @@ function FilterSelect({ label, value, onChange, items }: {
   const all = [{ value: ALL, label: `All ${label.toLowerCase()}s` }, ...items]
   return (
     <Select items={all} value={value || ALL} onValueChange={v => onChange(!v || v === ALL ? "" : String(v))}>
-      <SelectTrigger aria-label={label} size="sm" className="h-8 max-w-none min-w-0 flex-1 basis-[calc(50%-0.25rem)] bg-card sm:max-w-60 sm:flex-none sm:basis-auto">
+      <SelectTrigger aria-label={label} size="sm" className={cn(control, "h-8 max-w-none min-w-0 flex-1 basis-[calc(50%-0.25rem)] bg-card sm:max-w-60 sm:flex-none sm:basis-auto")}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent alignItemWithTrigger={false} align="end" className={MENU}>
@@ -180,7 +181,7 @@ function ProjectPicker({ value, onChange, projects }: { value: string; onChange:
     <Combobox items={items} value={selected} onValueChange={(v: Option | null) => onChange(!v || v.value === ALL ? "" : v.value)}
       isItemEqualToValue={(a: Option, b: Option) => a.value === b.value}>
       <ComboboxTrigger aria-label="Project"
-        render={<Button variant="outline" size="sm" className="h-8 max-w-none min-w-0 flex-1 basis-[calc(50%-0.25rem)] justify-between gap-1.5 bg-card px-2.5 font-normal sm:max-w-60 sm:flex-none sm:basis-auto dark:bg-input/30" />}>
+        render={<Button variant="outline" size="sm" className={cn(control, "h-8 max-w-none min-w-0 flex-1 basis-[calc(50%-0.25rem)] justify-between gap-1.5 bg-card px-2.5 font-normal sm:max-w-60 sm:flex-none sm:basis-auto")} />}>
         <span className="truncate"><ComboboxValue /></span>
       </ComboboxTrigger>
       <ComboboxContent align="end" className="w-72 min-w-(--anchor-width) max-w-[calc(100vw-2rem)] outline-none">
@@ -213,7 +214,7 @@ export function Topbar({ d, filters, setFilter, fetchedAt, failing, mode, setRef
   return (
     <header className="sticky top-0 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 border-b bg-header px-4 py-3 shadow-[0_1px_3px_oklch(0.2_0.02_275/0.06)] backdrop-blur-md md:px-8">
       <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-        <SidebarTrigger className="-ml-1" />
+        <SidebarTrigger className={cn(control, "-ml-1 text-muted-foreground")} />
         <Separator orientation="vertical" className="h-4" />
         <span className="text-[15px] font-semibold tracking-tight whitespace-nowrap">{d ? scopeText(d) : "Last 7 days"}</span>
         <span className="inline-flex items-center gap-1">
@@ -222,9 +223,9 @@ export function Topbar({ d, filters, setFilter, fetchedAt, failing, mode, setRef
         </span>
       </div>
       <div className="ml-auto flex w-full flex-wrap items-center gap-2 sm:w-auto">
-        <ToggleGroup variant="outline" size="sm" spacing={0} aria-label="Time range" value={[filters.range]}
-          onValueChange={v => v[0] && setFilter("range", v[0] as Range)} className="w-full bg-card sm:w-auto">
-          {RANGES.map(r => <ToggleGroupItem key={r} value={r} className="numeric flex-1 px-3 text-xs sm:flex-none">{r}</ToggleGroupItem>)}
+        <ToggleGroup size="sm" spacing={0.5} aria-label="Time range" value={[filters.range]}
+          onValueChange={v => v[0] && setFilter("range", v[0] as Range)} className={cn(segmented.group, "w-full sm:w-auto")}>
+          {RANGES.map(r => <ToggleGroupItem key={r} value={r} className={cn(segmented.item, "numeric flex-1 sm:flex-none")}>{r}</ToggleGroupItem>)}
         </ToggleGroup>
         <FilterSelect label="Seat" value={filters.account} onChange={v => setFilter("account", v)}
           items={(d?.filters.accounts ?? []).map(a => ({ value: String(a.n), label: seatName(a.n) }))} />

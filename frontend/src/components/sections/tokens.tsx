@@ -8,6 +8,7 @@ import { ChartCard, DataTable, Empty, Legend, TableToggle, TimeBars, axisTick, s
 import { bucketLabel, dayLabel, fmt, tickLabel } from "@/lib/format"
 import type { Dashboard } from "@/lib/types"
 import { DeltaBadge } from "@/components/charts/stat"
+import { segmented } from "@/components/controls"
 
 const MODEL_SLOT: Record<string, number> = { "Opus 5.5": 1, "Fable 5.2": 2, "Fable 5.1": 3, "Haiku 5.5": 4, "Sonnet 5.5": 5, "Opus 5": 6 }
 export const modelColor = (m: string) => (MODEL_SLOT[m] ? `var(--chart-${MODEL_SLOT[m]})` : "var(--chart-other)")
@@ -60,9 +61,9 @@ function SpendByModel({ d }: { d: Dashboard }) {
           </CardDescription>
         </div>
         <div className="flex items-center gap-2">
-          <ToggleGroup variant="outline" size="sm" spacing={0} value={[metric]} onValueChange={v => v[0] && setMetric(v[0] as Metric)} aria-label="Measure">
-            <ToggleGroupItem value="cost" className="px-3 text-xs">Cost</ToggleGroupItem>
-            <ToggleGroupItem value="output" className="px-3 text-xs">Output</ToggleGroupItem>
+          <ToggleGroup size="sm" spacing={0.5} value={[metric]} onValueChange={v => v[0] && setMetric(v[0] as Metric)} aria-label="Measure" className={segmented.group}>
+            <ToggleGroupItem value="cost" className={segmented.item}>Cost</ToggleGroupItem>
+            <ToggleGroupItem value="output" className={segmented.item}>Output</ToggleGroupItem>
           </ToggleGroup>
           <TableToggle on={asTable} onChange={setAsTable} />
         </div>
