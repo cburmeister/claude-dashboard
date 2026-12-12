@@ -5,6 +5,7 @@ from . import config
 
 HOUR_MS = 3_600_000
 HOURS_VERSION = "1"
+WAL_LIMIT_BYTES = 4 * 1024 * 1024
 
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT);
@@ -113,6 +114,7 @@ def connect():
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA synchronous=NORMAL")
+    conn.execute(f"PRAGMA journal_size_limit={WAL_LIMIT_BYTES}")
     conn.executescript(SCHEMA)
     if get_meta(conn, "hours_version") != HOURS_VERSION:
         with conn:
