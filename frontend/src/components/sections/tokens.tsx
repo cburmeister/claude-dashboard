@@ -83,8 +83,8 @@ function Spend({ d }: { d: Dashboard }) {
     <Card className="min-w-0 gap-0 overflow-hidden py-0">
       <CardHeader className="flex flex-wrap items-start justify-between gap-3 border-b py-4">
         <div className="grid gap-1">
-          <CardTitle className="text-[13px] font-semibold">{metric === "cost" ? "Spend" : "Output tokens"} by {GROUPS.find(g => g.value === group)?.label.toLowerCase()}</CardTitle>
-          <CardDescription className="text-xs">
+          <CardTitle className="text-sm font-semibold">{metric === "cost" ? "Spend" : "Output tokens"} by {GROUPS.find(g => g.value === group)?.label.toLowerCase()}</CardTitle>
+          <CardDescription className="text-[13px]">
             {metric === "cost" ? "What these tokens would cost at API list prices." : "Output tokens, thinking included."} Select a total to set it against the rest.
           </CardDescription>
         </div>
@@ -167,8 +167,8 @@ function SpendPace({ d }: { d: Dashboard }) {
     <Card className="min-w-0 gap-0 overflow-hidden py-0 lg:col-span-2">
       <CardHeader className="flex flex-wrap items-start justify-between gap-3 py-4">
         <div className="grid gap-1">
-          <CardTitle className="text-[13px] font-semibold">Spend pace</CardTitle>
-          <CardDescription className="text-xs">Running API-equivalent cost by day, against the same days one range earlier.</CardDescription>
+          <CardTitle className="text-sm font-semibold">Spend pace</CardTitle>
+          <CardDescription className="text-[13px]">Running API-equivalent cost by day, against the same days one range earlier.</CardDescription>
         </div>
         <TableToggle on={asTable} onChange={setAsTable} />
       </CardHeader>

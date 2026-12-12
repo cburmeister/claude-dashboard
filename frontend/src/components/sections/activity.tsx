@@ -146,8 +146,8 @@ export function Activity({ d }: { d: Dashboard }) {
       <div className="min-w-0 lg:col-span-3"><PromptClock m={d.breakdowns.heatmap} /></div>
       <Card className="min-w-0 gap-3 lg:col-span-3">
         <CardHeader>
-          <CardTitle className="text-[13px] font-semibold">Sessions</CardTitle>
-          <CardDescription className="text-xs">Most recent first. Select a session to copy its resume command.</CardDescription>
+          <CardTitle className="text-sm font-semibold">Sessions</CardTitle>
+          <CardDescription className="text-[13px]">Most recent first. Select a session to copy its resume command.</CardDescription>
         </CardHeader>
         <CardContent>
           <DataTable rows={d.tables.sessions} rowKey={r => r.session_id} sortKey="last" onRow={r => copy(r.session_id)}

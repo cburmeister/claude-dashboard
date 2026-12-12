@@ -114,8 +114,8 @@ function SeatCard({ seat, now }: { seat: Seat; now: number }) {
   return (
     <Card className="gap-4">
       <CardHeader>
-        <CardTitle className="text-[13px] font-semibold">{seatName(seat.n)}</CardTitle>
-        <CardDescription className="text-xs break-all">{[seat.email, seat.role].filter(Boolean).join(" · ")}</CardDescription>
+        <CardTitle className="text-sm font-semibold">{seatName(seat.n)}</CardTitle>
+        <CardDescription className="text-[13px] break-all">{[seat.email, seat.role].filter(Boolean).join(" · ")}</CardDescription>
         <CardAction className="text-xs text-muted-foreground">{seat.updated ? `Read ${fmt.ago(seat.updated)}` : "No reading yet"}</CardAction>
       </CardHeader>
       <CardContent className="grid gap-5">
@@ -233,9 +233,9 @@ export function QuotaTicker({ d }: { d: Dashboard }) {
           const note = l.percent >= 100 ? "used up" : runsOut ? `runs out in ${fmt.dur(p.runsOutIn)}` : p?.projected != null ? `${fmt.pct100(p.projected)} at reset` : l.resets_at ? `resets in ${fmt.dur(l.resets_at - now)}` : ""
           return (
             <li key={`${s.n}-${l.kind}`} className="bg-card px-3.5 py-2.5">
-              <div className="truncate text-xs text-muted-foreground">Seat {s.n} · {limit}</div>
+              <div className="truncate text-[13px] text-muted-foreground">Seat {s.n} · {limit}</div>
               <div className="mt-0.5 flex items-baseline justify-between gap-2">
-                <b className="text-lg font-bold">{fmt.pct100(l.percent)}</b>
+                <b className="text-xl font-bold">{fmt.pct100(l.percent)}</b>
                 <span className={cn("truncate text-xs font-semibold", runsOut || l.percent >= 100 ? "text-critical" : "text-muted-foreground")}>{note}</span>
               </div>
               <div className="relative mt-1.5 h-1.5 rounded-full bg-track" role="meter" aria-valuenow={Math.round(Math.min(100, l.percent))} aria-valuemin={0} aria-valuemax={100}
@@ -248,9 +248,9 @@ export function QuotaTicker({ d }: { d: Dashboard }) {
         })}
         {extra.length > 0 && (
           <li className="bg-card px-3.5 py-2.5">
-            <div className="truncate text-xs text-muted-foreground">Extra usage this month</div>
+            <div className="truncate text-[13px] text-muted-foreground">Extra usage this month</div>
             <div className="mt-0.5 flex items-baseline justify-between gap-2">
-              <b className="text-lg font-bold">{fmt.usd2(extraUsed)}</b>
+              <b className="text-xl font-bold">{fmt.usd2(extraUsed)}</b>
               <span className="truncate text-xs text-muted-foreground">{cap?.extra?.limit ? `seat ${cap.n} cap ${fmt.usd(cap.extra.limit)}` : "no cap"}</span>
             </div>
             <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-track">

@@ -104,8 +104,8 @@ export function ChartCard({ title, description, action, table, children, classNa
   return (
     <Card className={cn("min-w-0 gap-3", className)}>
       <CardHeader>
-        <CardTitle className="text-[13px] font-semibold">{title}</CardTitle>
-        {description && <CardDescription className="text-xs">{description}</CardDescription>}
+        <CardTitle className="text-sm font-semibold">{title}</CardTitle>
+        {description && <CardDescription className="text-[13px]">{description}</CardDescription>}
         {(action || table) && (
           <CardAction className="flex items-center gap-2">
             {!asTable && action}

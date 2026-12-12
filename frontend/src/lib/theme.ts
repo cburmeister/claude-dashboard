@@ -9,12 +9,15 @@ const darkQuery = matchMedia("(prefers-color-scheme: dark)")
 const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)")
 const listeners = new Set<() => void>()
 
+/** Control room is designed dark first: with no choice saved, the page is dark. */
+const DEFAULT_THEME: ThemeChoice = "dark"
+
 function read(): ThemeChoice {
   try {
     const t = localStorage.getItem(STORAGE_KEY)
-    return t === "light" || t === "dark" ? t : "system"
+    return t === "light" || t === "dark" || t === "system" ? t : DEFAULT_THEME
   } catch {
-    return "system"
+    return DEFAULT_THEME
   }
 }
 
@@ -44,8 +47,7 @@ export function useTheme() {
     const swap = () => {
       choice = next
       try {
-        if (next === "system") localStorage.removeItem(STORAGE_KEY)
-        else localStorage.setItem(STORAGE_KEY, next)
+        localStorage.setItem(STORAGE_KEY, next)
       } catch (e) {
         console.warn("theme not saved", e)
       }

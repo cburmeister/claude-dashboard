@@ -179,7 +179,7 @@ export function TopBar({ d, ready, filters, setFilter, fetchedAt, failing, mode,
   const active = useActiveSection(ready)
   const seatName = (n: number) => (n === 1 ? "Seat 1 · home" : `Seat ${n}`)
   return (
-    <header className="relative top-0 z-30 border-b bg-header/95 backdrop-blur-md md:sticky">
+    <header className="dark relative top-0 z-30 border-b bg-header text-foreground md:sticky">
       <div className="border-b"><div className="mx-auto flex max-w-[1920px] flex-wrap items-center gap-x-6 px-4 md:h-12 md:flex-nowrap md:px-5">
         <a href="#overview" className="flex h-12 items-center gap-2 rounded-md text-sm font-bold tracking-tight whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
           <Mark className="size-[18px]" />Claude dashboard
@@ -189,7 +189,7 @@ export function TopBar({ d, ready, filters, setFilter, fetchedAt, failing, mode,
             {SECTIONS.map(s => (
               <li key={s.id}>
                 <a href={`#${s.id}`} aria-current={active === s.id ? "location" : undefined}
-                  className={cn("flex h-full items-center px-3 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:text-foreground",
+                  className={cn("flex h-full items-center px-3 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:text-foreground",
                     active === s.id && "text-foreground shadow-[inset_0_-2px_0_var(--tab-on)]")}>
                   {s.label}
                 </a>
@@ -200,7 +200,7 @@ export function TopBar({ d, ready, filters, setFilter, fetchedAt, failing, mode,
         <div className="ml-auto flex items-center gap-2"><ThemeSwitch /></div>
       </div></div>
       <div className="mx-auto flex max-w-[1920px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 md:px-5">
-        <span className="text-[13px] font-semibold whitespace-nowrap">{d ? scopeText(d) : "Last 7 days"}</span>
+        <span className="text-sm font-semibold whitespace-nowrap">{d ? scopeText(d) : "Last 7 days"}</span>
         <ToggleGroup size="sm" spacing={0.5} aria-label="Time range" value={[filters.range]}
           onValueChange={v => v[0] && setFilter("range", v[0] as Range)} className={segmented.group}>
           {RANGES.map(r => <ToggleGroupItem key={r} value={r} className={cn(segmented.item, "numeric")}>{r}</ToggleGroupItem>)}
@@ -227,8 +227,8 @@ export function Section({ id, title, note, children }: { id: string; title: stri
   return (
     <section id={id} aria-labelledby={`${id}-h`} className="mt-8 first:mt-0">
       <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 id={`${id}-h`} className="text-base font-semibold tracking-tight">{title}</h2>
-        {note && <p className="text-xs text-muted-foreground">{note}</p>}
+        <h2 id={`${id}-h`} className="text-lg font-semibold tracking-tight">{title}</h2>
+        {note && <p className="text-[13px] text-muted-foreground">{note}</p>}
       </div>
       <SectionBoundary name={title}>{children}</SectionBoundary>
     </section>

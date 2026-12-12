@@ -54,11 +54,11 @@ export function StatTile({ label, value, delta, sub, spark, zero }: {
 }) {
   return (
     <div className="flex min-h-32 flex-col bg-card px-3.5 py-3">
-      <span className="truncate text-xs text-muted-foreground">{label}</span>
+      <span className="truncate text-[13px] text-muted-foreground">{label}</span>
       {value == null
         ? <span className="mt-1.5 mb-1 h-6 w-2/3 animate-pulse rounded-md bg-muted" />
-        : <span className="mt-0.5 text-2xl leading-tight font-bold tracking-tight">{value}</span>}
-      <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+        : <span className="mt-0.5 text-[1.75rem] leading-tight font-bold tracking-tight">{value}</span>}
+      <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[13px] text-muted-foreground">
         <DeltaBadge delta={delta} />
         {sub && <span className="numeric">{sub}</span>}
       </span>
