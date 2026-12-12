@@ -2,6 +2,8 @@ import { Area, AreaChart, CartesianGrid, LabelList, ReferenceLine, Scatter, Scat
 import { ChartCard, FillChart, Empty, Legend, axisTick } from "@/components/charts/kit"
 import { dayLabel, fmt } from "@/lib/format"
 import type { Dashboard, MergedPr, OpenPr } from "@/lib/types"
+import { useChartLib } from "@/lib/chart-lib"
+import { Plot } from "@/components/charts/plot"
 
 const HOUR_TICKS: [number, string][] = [[1 / 60, "1m"], [0.25, "15m"], [1, "1h"], [4, "4h"], [24, "1d"], [168, "7d"], [720, "30d"], [8760, "1y"]]
 const SAYS = { key: "claude", label: "Says Claude Code", color: "var(--chart-1)" }
@@ -20,6 +22,7 @@ type Dot = { t: number; h: number; name: string }
 
 /** One dot per merged PR on a log scale of hours, with the median as a dashed reference line. */
 export function TimeToMerge({ d }: { d: Dashboard }) {
+  const lib = useChartLib()
   const pts = d.series.ttm_points
   const said: Dot[] = pts.filter(p => p[2]).map(p => ({ t: p[0], h: p[1], name: p[3] }))
   const other: Dot[] = pts.filter(p => !p[2]).map(p => ({ t: p[0], h: p[1], name: p[3] }))
@@ -44,6 +47,18 @@ export function TimeToMerge({ d }: { d: Dashboard }) {
       {!pts.length ? <Empty>No merged PRs in this range</Empty> : (
         <>
           <Legend items={[SAYS, OTHER]} />
+          {lib !== "recharts" ? (
+            <Plot lib={lib} spec={{
+              x: [], xDomain: [d.start, d.now], xFmt: t => dayLabel(t), title: t => `merged ${fmt.when(t)}`, series: [],
+              scatter: [
+                { key: "other", label: OTHER.label, color: OTHER.color, points: other.map(p => ({ x: p.t, y: p.h, name: p.name })) },
+                { key: "claude", label: SAYS.label, color: SAYS.color, points: said.map(p => ({ x: p.t, y: p.h, name: p.name })) },
+              ],
+              y: { log: true, min: lo, max: hi, ticks, fmt: v => HOUR_TICKS.find(([x]) => Math.abs(x - v) <= x * 1e-6)?.[1] ?? fmt.hours(v) },
+              fmt: v => `open ${fmt.hours(v)}`,
+              refs: median != null && median > 0 ? [{ y: median, label: `Median ${fmt.hours(median)}`, dash: true }] : [],
+            }} />
+          ) : (
           <FillChart config={{ claude: SAYS, other: OTHER }}>
             <ScatterChart margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
               <CartesianGrid vertical={false} />
@@ -70,6 +85,7 @@ export function TimeToMerge({ d }: { d: Dashboard }) {
               <Scatter name={SAYS.label} data={said} fill={SAYS.color} stroke="var(--card)" strokeWidth={2} isAnimationActive={false} />
             </ScatterChart>
           </FillChart>
+          )}
         </>
       )}
     </ChartCard>
@@ -78,6 +94,7 @@ export function TimeToMerge({ d }: { d: Dashboard }) {
 
 /** The share of the org's merged PRs that say Claude Code, week by week, with the latest full week labelled. */
 export function Adoption({ d }: { d: Dashboard }) {
+  const lib = useChartLib()
   const weeks = d.org.weeks
   if (!d.org.org) {
     return <ChartCard title="Claude Code share of org PRs"><Empty>Set github_org in the config to chart this.</Empty></ChartCard>
@@ -97,7 +114,14 @@ export function Adoption({ d }: { d: Dashboard }) {
   return (
     <ChartCard title="Claude Code share of org PRs" table={table}
       figure={rows.length > 1 ? fmt.pct(rows[lastFull].share) : undefined} description={`${d.org.org} merged PRs saying Generated with Claude Code, per week`}>
-      {!rows.length ? <Empty>No org data yet</Empty> : (
+      {!rows.length ? <Empty>No org data yet</Empty> : lib !== "recharts" ? (
+        <Plot lib={lib} spec={{
+          x: rows.map(r => r.t), band: true, xFmt: t => new Date(t).toLocaleDateString(undefined, { month: "short" }), title: t => `Week of ${dayLabel(t)}`,
+          series: [{ key: "share", label: "Says Claude Code", color: "var(--chart-1)", values: rows.map(r => r.share), kind: "area", fill: 0.2 }],
+          y: { min: 0, max: 1, ticks: [0, 0.25, 0.5, 0.75, 1], fmt: v => fmt.pct(v) }, fmt: v => fmt.pct(v),
+          dots: rows[lastFull]?.share != null ? [{ x: rows[lastFull].t, y: rows[lastFull].share!, color: "var(--chart-1)", label: fmt.pct(rows[lastFull].share) }] : [],
+        }} />
+      ) : (
         <FillChart config={{ share: { label: "Share", color: "var(--chart-1)" } }}>
           <AreaChart data={rows} margin={{ top: 22, right: 28, bottom: 0, left: 0 }}>
             <defs>

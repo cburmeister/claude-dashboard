@@ -3,6 +3,8 @@ import { ChartCard, FillChart, ChartTip, DataTable, Legend, axisTick, stackShape
 import { PrLink } from "@/components/panels/prs"
 import { fmt } from "@/lib/format"
 import type { Dashboard } from "@/lib/types"
+import { useChartLib } from "@/lib/chart-lib"
+import { Plot } from "@/components/charts/plot"
 
 const weekFmt = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" })
 const monthFmt = new Intl.DateTimeFormat(undefined, { month: "short", year: "2-digit" })
@@ -12,6 +14,7 @@ const REVIEWS = { key: "reviews", label: "Reviews given", color: "var(--chart-2)
 
 /** Two years of my merged PRs, week by week, split by whether they say Claude Code, with the reviews I gave on the same scale. */
 export function TwoYears({ d }: { d: Dashboard }) {
+  const lib = useChartLib()
   const w = d.deep?.pr_weeks
   if (!w) return null
   const rows = w.weeks.map((t, i) => ({ t, claude: w.claude[i], other: w.other[i], reviews: w.reviews[i] }))
@@ -31,6 +34,17 @@ export function TwoYears({ d }: { d: Dashboard }) {
   return (
     <ChartCard title="Merged PRs, two years" figure={`${fmt.int(total)} · ${fmt.pct(total ? said / total : 0)} Claude Code`} description="Per week, mine; the line is reviews I gave" table={table}>
       <Legend items={[SAYS, OTHER]} extra={<span className="inline-flex h-6 items-center gap-1.5 px-1.5 text-xs text-muted-foreground"><i className="w-3.5 border-t-2 border-chart-2" />{REVIEWS.label}</span>} />
+      {lib !== "recharts" ? (
+        <Plot lib={lib} spec={{
+          x: w.weeks, band: true, xFmt: t => monthFmt.format(t), title: t => `Week of ${weekFmt.format(t)}`,
+          series: [
+            { key: "claude", label: SAYS.label, color: SAYS.color, values: w.claude, kind: "bar", stack: true },
+            { key: "other", label: OTHER.label, color: OTHER.color, values: w.other, kind: "bar", stack: true },
+            { key: "reviews", label: REVIEWS.label, color: REVIEWS.color, values: w.reviews, kind: "line", width: 1.5 },
+          ],
+          fmt: v => fmt.int(v), total: true,
+        }} />
+      ) : (
       <FillChart config={{ claude: SAYS, other: OTHER, reviews: REVIEWS }}>
         <ComposedChart data={rows} margin={{ top: 4, right: 4, bottom: 0, left: 0 }} barCategoryGap="12%">
           <CartesianGrid vertical={false} />
@@ -43,6 +57,7 @@ export function TwoYears({ d }: { d: Dashboard }) {
           <Line dataKey="reviews" type="linear" stroke={REVIEWS.color} strokeWidth={1.5} dot={false} isAnimationActive={false} />
         </ComposedChart>
       </FillChart>
+      )}
     </ChartCard>
   )
 }

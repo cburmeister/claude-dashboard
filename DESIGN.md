@@ -18,7 +18,7 @@ serves as static files.
 | Part | Choice |
 |---|---|
 | Components | shadcn/ui, style `base-mira` (compact, made for dense interfaces), on Base UI. The generated components are in `src/components/ui`. One carries a local edit to re-apply after a regenerate: the toaster reads the app theme instead of `next-themes` (remove `next-themes` from package.json again). To change style, set `style` in `components.json` and run `npx shadcn add <every component in src/components/ui> --overwrite`. |
-| Charts | Recharts, through shadcn's `ChartContainer`, so series colors are CSS variables and follow the theme with no redraw |
+| Charts | Three libraries, picked with the "Charts" dropdown in the top bar to compare them on the same data; the browser remembers the choice. Recharts (default) through shadcn's `ChartContainer`, so series colors are CSS variables. Apache ECharts and uPlot draw on canvas from a library-neutral spec (`src/components/charts/spec.ts`) and load only when picked; they resolve the CSS variables when drawing and redraw on a theme change. The heatmap, calendars and ranked lists are HTML in every case |
 | Styling | Tailwind CSS 4; the tokens are CSS variables in `src/index.css` |
 | Build | Vite 8 and TypeScript 7; `oxlint` for lint |
 | Font | Hanken Grotesk, variable, from `@fontsource-variable` |

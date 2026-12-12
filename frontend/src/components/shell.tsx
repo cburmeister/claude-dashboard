@@ -1,4 +1,4 @@
-import { Monitor, Moon, RefreshCw, Sun } from "lucide-react"
+import { ChartNoAxesColumn, Monitor, Moon, RefreshCw, Sun } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList, ComboboxTrigger, ComboboxValue } from "@/components/ui/combobox"
@@ -9,6 +9,7 @@ import { useTheme, type ThemeChoice } from "@/lib/theme"
 import { REFRESH_MODES, refreshEvery, useNow, type Filters, type RefreshMode } from "@/lib/use-dashboard"
 import { control, segmented } from "@/components/controls"
 import { seatName } from "@/components/panels/seats"
+import { CHART_LIBS, setChartLib, useChartLib, type ChartLib } from "@/lib/chart-lib"
 import { RANGES, type Dashboard, type Range, type Unit } from "@/lib/types"
 
 const STALE_INTERVALS = 3
@@ -105,6 +106,22 @@ function FilterSelect({ label, value, onChange, items }: {
   )
 }
 
+/** Which library draws the charts, for comparing them on the same data. */
+function ChartLibSelect() {
+  const lib = useChartLib()
+  return (
+    <Select items={CHART_LIBS} value={lib} onValueChange={v => v && setChartLib(v as ChartLib)}>
+      <SelectTrigger aria-label="Chart library" title="Chart library" size="sm" className={cn(control, "h-7 gap-1.5 bg-card text-xs")}>
+        <ChartNoAxesColumn className="size-3.5 text-muted-foreground" />
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent alignItemWithTrigger={false} align="end" className={MENU}>
+        {CHART_LIBS.map(l => <SelectItem key={l.value} value={l.value}>{l.label}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  )
+}
+
 type Option = { value: string; label: string }
 
 /** Projects run to dozens, so the picker filters as you type. */
@@ -165,7 +182,8 @@ export function TopBar({ d, filters, setFilter, fetchedAt, failing, mode, setRef
         <FilterSelect label="Seat" value={filters.account} onChange={v => setFilter("account", v)}
           items={(d?.filters.accounts ?? []).map(a => ({ value: String(a.n), label: seatName(a.n) }))} />
         <ProjectPicker value={filters.project} onChange={v => setFilter("project", v)} projects={d?.filters.projects ?? []} />
-        <span className="ml-auto inline-flex items-center gap-1">
+        <span className="ml-auto flex flex-wrap items-center justify-end gap-1">
+          <ChartLibSelect />
           <Live fetchedAt={fetchedAt} failing={failing} mode={mode} />
           <RefreshControl mode={mode} setMode={setRefreshMode} refresh={refresh} refreshing={refreshing} />
           <ThemeSwitch />

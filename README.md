@@ -33,6 +33,9 @@ API errors; open and merged PRs, artifact publishes, the session list, top tools
 and MCP servers; a year of spend and prompts as calendars; shell commands,
 skills and artifacts.
 
+The "Charts" dropdown in the top bar redraws every chart with Recharts (the
+default), Apache ECharts or uPlot, to compare them on the same data.
+
 Each card's ⋯ menu holds its options: how to draw a time chart (stacked bars,
 lines, stacked area, or share of the total), whether to overlay the previous
 period, and a table view. The choice is kept per chart in the browser.
