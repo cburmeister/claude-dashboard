@@ -22,16 +22,20 @@ light, Mocha in dark). One filter row drives every card: time range (24h, 7d,
 project; the project picker filters as you type. The top bar also switches the
 theme (system, light or dark); the browser remembers it.
 
-The board, top to bottom: six figures against the period before; what is
-running now and, per seat, a burn-up for each limit with when it runs out;
-spend by model, seat or project; the costliest sessions, ranked, with agent time
-and when each last ran (select a row to copy `claude --resume <id>`); sessions at once, the prompt heatmap,
-prompts, agent minutes and tool calls per prompt; the cache hit rate, the spend
-split and projects; two years of merged PRs with reviews, time to merge, and the
-org's Claude Code share; failing tools, context pressure, how sessions start,
-API errors; open and merged PRs, artifact publishes, the session list, top tools
-and MCP servers; a year of spend and prompts as calendars; shell commands,
-skills and artifacts.
+The board, top to bottom: six figures against the period before, fan-out among
+them; what is running now and, per seat, a burn-up for each limit with when it
+runs out; the supervisor numbers (fan-out, after Olsen and Wood 2004,
+and its run and reply medians, replies after 3 min, long runs, agent time spent
+waiting on you), how busy each working hour was against the 70% overload line,
+and sessions at once; spend by model, seat or project; the costliest sessions,
+ranked, with agent time and when each last ran (select a row to copy
+`claude --resume <id>`); the prompt heatmap, prompts, run and reply medians and
+tool calls per prompt; the cache hit rate, the spend split, projects and how
+sessions start; two years of merged PRs with reviews, time to merge, and the
+org's Claude Code share; failing tools, context pressure, API errors and MCP
+servers; open and merged PRs and artifact publishes; the session list, top tools
+and shell commands; a year of spend and prompts as calendars; artifacts and
+skills.
 
 Each card's ⋯ menu holds its options: how to draw a time chart (stacked bars,
 lines, stacked area, or share of the total), whether to overlay the previous
@@ -116,6 +120,7 @@ claude_dashboard/
   api.py           the queries behind /api/dashboard
   views.py         sessions with their active stretches and agent time, calendars,
                    two-year PR weeks, trouble
+  supervisor.py    fan-out, reply waits and busy share
   server.py        HTTP server and the background collector
   config.py        settings and the price table
 frontend/          the page: React, shadcn/ui, Recharts, Tailwind; see DESIGN.md

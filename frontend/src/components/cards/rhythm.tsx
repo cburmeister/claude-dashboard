@@ -16,15 +16,6 @@ export function PromptsCard({ d }: { d: Dashboard }) {
   return <TimeCard id="prompts" title="Prompts" figure={fmt.int(d.kpis.prompts)} description="Typed prompts and slash commands" d={d} series={series} fmt={intFmt} compare={d.previous_series?.prompts} />
 }
 
-export function HandOffCard({ d }: { d: Dashboard }) {
-  const s = d.series, k = d.kpis
-  const series: SeriesDef[] = [{ key: "mpp", label: "Agent minutes per prompt", color: "var(--chart-1)", values: ratio(s.busy_hours, s.prompts, 60) }]
-  return (
-    <TimeCard id="hand-off" title="Agent minutes per prompt" figure={k.prompts ? ((k.busy_hours * 60) / k.prompts).toFixed(1) : undefined}
-      description="How long the agent works for each request" d={d} series={series} fmt={one} views={["bars", "lines", "area"]} defaults={{ view: "area", compare: false }} />
-  )
-}
-
 export function CallsPerPromptCard({ d }: { d: Dashboard }) {
   const s = d.series
   const tools = s.tool_calls.map((v, i) => v + s.subagent_tool_calls[i])

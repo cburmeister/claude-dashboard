@@ -151,6 +151,7 @@ export type Dashboard = {
   series: Series
   previous_series?: PreviousSeries
   deep?: Deep
+  supervisor?: Supervisor
   breakdowns: {
     models: { model: string; messages: number; output: number; cache_read: number; cost: number }[]
     projects: { project: string; sessions: number; cost: number; output: number; busy_hours: number }[]
@@ -218,4 +219,18 @@ export type Deep = {
     lines_added: number
     lines_removed: number
   }
+}
+
+export type Supervisor = {
+  pairs: number
+  nt?: number
+  it?: number
+  fanout?: number | null
+  fanout_prev: number | null
+  away_share?: number
+  waiting_share?: number | null
+  long_runs?: number
+  long_work?: number | null
+  busy: { hours: number; median: number | null; p90: number | null; max: number | null; bins: number[] }
+  series: { nt: (number | null)[]; it: (number | null)[]; fanout: (number | null)[] }
 }

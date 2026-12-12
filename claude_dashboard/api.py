@@ -9,7 +9,7 @@ import statistics
 import time
 from datetime import datetime, timedelta
 
-from . import config, seats
+from . import config, seats, supervisor
 
 RANGES = {
     # key: (span, bucket unit, bucket size in units)
@@ -514,6 +514,7 @@ def dashboard(conn, range_key="7d", account=None, project=None, status=None, uni
         "series": {**series(conn, q, starts, end), **group_series(conn, q, starts, end)},
         "previous_series": previous_series(conn, q, starts, end),
         "deep": deep(conn, q, a, now),
+        "supervisor": supervisor.measure(conn, q, a, now, starts, end),
         "breakdowns": breakdowns(conn, q, a, now),
         "tables": tables(conn, q, a, now),
         "seats": seat_section(conn, q, a, now),

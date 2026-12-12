@@ -7,7 +7,8 @@ import { SectionBoundary } from "@/components/section-boundary"
 import { FigureCard, figures } from "@/components/cards/figures"
 import { NoSeats, RunningNow, SeatLimits } from "@/components/cards/now"
 import { ConcurrencyCard, CostliestSessions, SessionsTable } from "@/components/cards/sessions"
-import { CallsPerPromptCard, DelegateCard, HandOffCard, PromptsCard } from "@/components/cards/rhythm"
+import { CallsPerPromptCard, DelegateCard, PromptsCard } from "@/components/cards/rhythm"
+import { BusyCard, RunReplyCard, SupervisorCard } from "@/components/cards/supervisor"
 import { ProjectsCard, SplitCard } from "@/components/cards/where"
 import { MergedPrs, OpenPrs, TwoYears } from "@/components/cards/shipping"
 import { ApiErrors, ContextPressure, McpServers, ShellCommands, Skills, TopTools } from "@/components/cards/health"
@@ -42,18 +43,22 @@ function Board({ d }: { d: Dashboard }) {
       {seats.length ? seats.slice(0, 2).map(s => <Cell key={s.n} span={4} name={`Seat ${s.n}`}><SeatLimits d={d} seat={s} /></Cell>)
         : <Cell span={4} name="Limits"><NoSeats /></Cell>}
 
+      <Cell span={6} name="Supervisor"><SupervisorCard d={d} /></Cell>
+      <Cell span={3} name="How busy you were"><BusyCard d={d} /></Cell>
+      <Cell span={3} name="Sessions at once"><ConcurrencyCard d={d} /></Cell>
+
       <Cell span={6} name="Spend"><Spend d={d} /></Cell>
       <Cell span={6} name="Costliest sessions"><CostliestSessions d={d} /></Cell>
 
-      <Cell span={3} name="Sessions at once"><ConcurrencyCard d={d} /></Cell>
       <Cell span={3} name="When you prompt"><PromptClock m={d.breakdowns.heatmap} /></Cell>
       <Cell span={3} name="Prompts"><PromptsCard d={d} /></Cell>
-      <Cell span={3} name="Agent minutes per prompt"><HandOffCard d={d} /></Cell>
-
+      <Cell span={3} name="Agent run and your reply"><RunReplyCard d={d} /></Cell>
       <Cell span={3} name="Tool calls per prompt"><CallsPerPromptCard d={d} /></Cell>
+
       <Cell span={3} name="Cache hit rate"><CacheTrend d={d} /></Cell>
       <Cell span={3} name="Spend split"><SplitCard d={d} /></Cell>
       <Cell span={3} name="Projects"><ProjectsCard d={d} /></Cell>
+      <Cell span={3} name="How sessions start"><DelegateCard d={d} /></Cell>
 
       <Cell span={6} name="Merged PRs, two years"><TwoYears d={d} /></Cell>
       <Cell span={3} name="Time to merge"><TimeToMerge d={d} /></Cell>
@@ -61,8 +66,8 @@ function Board({ d }: { d: Dashboard }) {
 
       <Cell span={3} name="Failing tools"><FailingTools d={d} /></Cell>
       <Cell span={3} name="Context pressure"><ContextPressure d={d} /></Cell>
-      <Cell span={3} name="How sessions start"><DelegateCard d={d} /></Cell>
       <Cell span={3} name="API errors"><ApiErrors d={d} /></Cell>
+      <Cell span={3} name="MCP servers"><McpServers d={d} /></Cell>
 
       <Cell span={4} name="My open PRs"><OpenPrs d={d} /></Cell>
       <Cell span={4} name="Merged in this range"><MergedPrs d={d} /></Cell>
@@ -70,14 +75,13 @@ function Board({ d }: { d: Dashboard }) {
 
       <Cell span={6} name="Sessions"><SessionsTable d={d} /></Cell>
       <Cell span={3} name="Top tools"><TopTools d={d} /></Cell>
-      <Cell span={3} name="MCP servers"><McpServers d={d} /></Cell>
+      <Cell span={3} name="Shell commands"><ShellCommands d={d} /></Cell>
 
       <Cell span={6} name="Spend by day"><YearCard d={d} measure="cost" /></Cell>
       <Cell span={6} name="Prompts by day"><YearCard d={d} measure="prompts" /></Cell>
 
-      <Cell span={3} name="Shell commands"><ShellCommands d={d} /></Cell>
-      <Cell span={3} name="Skills"><Skills d={d} /></Cell>
       <Cell span={6} name="Artifacts"><ArtifactList d={d} /></Cell>
+      <Cell span={6} name="Skills"><Skills d={d} /></Cell>
     </div>
   )
 }

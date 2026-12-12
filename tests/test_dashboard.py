@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
-from claude_dashboard import api, config, db, transcripts
+from claude_dashboard import api, config, db, supervisor, transcripts
 
 
 def line(**rec):
@@ -126,6 +126,27 @@ class ApiHelpersTest(unittest.TestCase):
         self.assertTrue(all(v == 6.0 for _, v in out[:-1]))
 
 
+class SupervisorTest(unittest.TestCase):
+    def test_fanout_from_runs_and_present_replies(self):
+        t = 1_000_000_000
+        ps = [(t, t + 30_000, t + 90_000)] * 3 + [(t, t + 30_000, t + 630_000)]
+        s = supervisor.summarize(ps)
+        self.assertEqual((s["nt"], s["it"], s["fanout"]), (30, 60, 1.5))
+        self.assertEqual(s["away_share"], 0.25)
+        self.assertAlmostEqual(s["waiting_share"], 780 / 900)
+        self.assertEqual((s["long_runs"], s["long_work"]), (0, 0))
+        self.assertIsNone(supervisor.summarize([(t, t + 30_000, t + 630_000)]))
+
+    def test_busy_merges_overlaps_and_keeps_weekday_hours(self):
+        at = lambda *a: int(datetime(2026, 12, 7, *a).timestamp() * 1000)
+        sat = int(datetime(2026, 12, 12, 10).timestamp() * 1000)
+        ps = [(0, at(10, 0, 0), at(10, 1, 0)), (0, at(10, 0, 30), at(10, 2, 0)), (0, sat, sat + 60_000)]
+        b = supervisor.busy(ps)
+        self.assertEqual(b["hours"], 1)
+        self.assertAlmostEqual(b["median"], 120 / 3600)
+        self.assertEqual(b["bins"][0], 1)
+
+
 class EndToEndTest(unittest.TestCase):
     def test_ingest_then_dashboard(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -170,6 +191,7 @@ class EndToEndTest(unittest.TestCase):
                 self.assertEqual(datetime.fromtimestamp(deep["calendar"]["days"][0] / 1000).weekday(), 0)
                 self.assertEqual(len(deep["pr_weeks"]["weeks"]), 104)
                 self.assertEqual(deep["trouble"]["compactions"], 1)
+                self.assertEqual((d["supervisor"]["pairs"], d["supervisor"]["busy"]["hours"]), (0, 0))
                 json.dumps(d)  # the payload serializes
 
 

@@ -13,16 +13,16 @@ export function figures(d: Dashboard): Figure[] {
   const k = d.kpis, p = d.previous, s = d.series
   const cpp = k.prs_merged ? k.cost / k.prs_merged : null
   const cppPrev = p.prs_merged ? p.cost / p.prs_merged : null
-  const mpp = k.prompts ? (k.busy_hours * 60) / k.prompts : null
-  const mppPrev = p.prompts ? (p.busy_hours * 60) / p.prompts : null
   const t = d.deep?.trouble
+  const sv = d.supervisor
   return [
     { label: "API-equivalent spend", value: fmt.usd(k.cost), was: fmt.usd(p.cost), ch: change(k.cost, p.cost), spark: sumAt(Object.values(s.cost_by_model)) },
     { label: "PRs merged", value: fmt.int(k.prs_merged), was: fmt.int(p.prs_merged), ch: change(k.prs_merged, p.prs_merged), spark: sumAt([s.prs_merged_claude, s.prs_merged_other]), note: `${fmt.int(k.prs_opened)} opened` },
     { label: "Lines changed", value: t ? `+${fmt.compact(t.lines_added)}` : "–", was: null, ch: null, note: t ? `−${fmt.compact(t.lines_removed)} removed` : undefined },
     { label: "Spend per merged PR", value: cpp != null ? fmt.usd(cpp) : "–", was: cppPrev != null ? fmt.usd(cppPrev) : null, ch: change(cpp, cppPrev) },
-    { label: "Agent minutes per prompt", value: mpp != null ? mpp.toFixed(1) : "–", was: mppPrev != null ? mppPrev.toFixed(1) : null, ch: change(mpp, mppPrev),
-      spark: s.busy_hours.map((h, i) => (s.prompts[i] ? (h * 60) / s.prompts[i] : null)), note: `${fmt.hours(k.busy_hours)} agent time` },
+    { label: "Fan-out", value: sv?.fanout != null ? sv.fanout.toFixed(1) : "–", was: sv?.fanout_prev != null ? sv.fanout_prev.toFixed(1) : null,
+      ch: change(sv?.fanout ?? null, sv?.fanout_prev ?? null), spark: sv?.series.fanout, zero: false,
+      note: sv?.nt != null && sv.it != null ? `run ${fmt.secs(sv.nt)} · reply ${fmt.secs(sv.it)}` : undefined },
     { label: "Cache hit rate", value: fmt.pct(k.cache_hit, 1), was: null, ch: null, spark: s.cache_hit, zero: false,
       note: k.cache_hit != null && p.cache_hit != null ? `${k.cache_hit >= p.cache_hit ? "+" : ""}${((k.cache_hit - p.cache_hit) * 100).toFixed(1)} pts` : undefined },
   ]

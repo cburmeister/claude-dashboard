@@ -18,7 +18,8 @@ CREATE TABLE IF NOT EXISTS messages (
   thinking INTEGER, web_search INTEGER, fast INTEGER, cost REAL, context INTEGER
 );
 CREATE INDEX IF NOT EXISTS messages_ts ON messages(ts);
-CREATE INDEX IF NOT EXISTS messages_session ON messages(session_id);
+DROP INDEX IF EXISTS messages_session;
+CREATE INDEX IF NOT EXISTS messages_session_ts ON messages(session_id, ts);
 
 CREATE TABLE IF NOT EXISTS sessions (
   session_id TEXT PRIMARY KEY, cwd TEXT, project TEXT, account TEXT, title TEXT,

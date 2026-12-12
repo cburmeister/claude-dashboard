@@ -38,6 +38,12 @@ export const fmt = {
     if (x < 48) return x.toFixed(1) + "h"
     return (x / 24).toFixed(1) + "d"
   },
+  secs(s: number | null | undefined) {
+    if (s == null) return "–"
+    if (s < 90) return Math.round(s) + " s"
+    if (s < 5400) return (s / 60).toFixed(1) + " min"
+    return (s / 3600).toFixed(1) + " h"
+  },
   dur(ms: number | null | undefined) {
     if (ms == null) return "–"
     const m = Math.round(ms / 60000)

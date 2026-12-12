@@ -83,14 +83,17 @@ findings.
 
 | Card | What it answers |
 |---|---|
-| Figures | Six numbers against the period before, each with a sparkline: spend, PRs merged, lines changed, spend per merged PR, agent minutes per prompt, cache hit rate |
+| Figures | Six numbers against the period before, each with a sparkline: spend, PRs merged, lines changed, spend per merged PR, fan-out, cache hit rate |
 | Running now | Sessions with a response in the last ten minutes |
 | Seat limits | One card per seat: a burn-up per limit (use so far, a dotted lead-in before the first reading, the current pace dashed to the reset, and when it runs out), and extra usage |
 | Spend | By model, seat or project, as cost or output (in the menu). Each group's total is a chip; select one to set it against the rest |
 | Costliest sessions | The 25 costliest sessions in range, ranked: title and project, a cost bar and amount, agent working time, and when it last ran (a green dot and "running" for live ones). Hover for the details; select a row to copy `claude --resume <id>` |
 | Sessions at once | Sessions active in each slot, with the peak and the average while any ran |
 | When you prompt | Weekday by hour on the sequential ramp, with row and column totals |
-| Prompts, agent minutes per prompt, tool calls per prompt | Time charts; the menu switches bars, lines, stacked area and share of total, and overlays the previous period |
+| Supervisor | How many agents your replies keep busy. Fan-out (Olsen and Wood, CHI 2004) = (run + reply) ÷ reply, from the median agent run per prompt and the median reply under 3 min; replies after 3 min or more; long runs (5 min+) and their share of the work; and agent time split between working and waiting on you (waits capped at 1 h). Interactive sessions only |
+| How busy you were | Weekday hours 9–18 by the share spent answering agents (replies under 3 min, merged across sessions), as a histogram. Bins past 70%, where Cummings and Guerlain (2007) saw operator performance drop, are red |
+| Agent run and your reply | The two medians behind fan-out, per period |
+| Prompts, tool calls per prompt | Time charts; the menu switches bars, lines, stacked area and share of total, and overlays the previous period |
 | Spend split, Projects | Model and seat shares as thin bars; projects ranked by cost |
 | Merged PRs, two years | My merged PRs per week for 104 weeks, split by the Claude Code line, with reviews given as a line on the same scale |
 | Time to merge, Claude Code share | One dot per merged PR on a log scale; the org's weekly share |
