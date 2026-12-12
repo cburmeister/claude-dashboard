@@ -1,7 +1,9 @@
-import { useMemo, useState, type ReactNode } from "react"
-import { ChartColumnBig, Table2 } from "lucide-react"
+import { useMemo, useState, type ComponentProps, type ReactNode } from "react"
+import { Ellipsis } from "lucide-react"
 import { cn } from "@/lib/utils"
-import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
+import { Card, CardContent } from "@/components/ui/card"
+import { ChartContainer } from "@/components/ui/chart"
+import { DropdownMenu, DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuGroup, DropdownMenuLabel, DropdownMenuRadioGroup, DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { bucketLabel } from "@/lib/format"
@@ -23,7 +25,7 @@ export type Column<R> = {
 }
 
 /** A sortable table. Sort headers are buttons with aria-sort; it scrolls sideways with faded edges. */
-export function DataTable<R>({ columns, rows, sortKey, rowKey, onRow, maxHeight = 440, empty = "Nothing in this range" }: {
+export function DataTable<R>({ columns, rows, sortKey, rowKey, onRow, maxHeight = 260, empty = "Nothing in this range" }: {
   columns: Column<R>[]
   rows: R[]
   sortKey?: string
@@ -45,14 +47,14 @@ export function DataTable<R>({ columns, rows, sortKey, rowKey, onRow, maxHeight 
   }, [rows, columns, sort])
   if (!rows.length) return <Empty>{empty}</Empty>
   return (
-    <div className="scroll-fade-x -mx-4 overflow-x-auto px-4" style={maxHeight ? { maxHeight, overflowY: "auto" } : undefined}>
-      <Table className="numeric text-[13px]">
+    <div className="scroll-fade-x -mx-3 overflow-x-auto px-3" style={maxHeight ? { maxHeight, overflowY: "auto" } : undefined}>
+      <Table className="numeric text-xs">
         <TableHeader className="sticky top-0 z-10 bg-card">
           <TableRow className="hover:bg-transparent">
             {columns.map(col => {
               const active = sort.key === col.key
               return (
-                <TableHead key={col.key} className={cn("h-9 text-xs font-medium", col.num && "text-right")}
+                <TableHead key={col.key} className={cn("h-7 text-xs font-medium", col.num && "text-right")}
                   aria-sort={active ? (sort.asc ? "ascending" : "descending") : undefined}>
                   {col.sortValue ? (
                     <button type="button" className={cn("inline-flex items-center gap-1 hover:text-foreground", active && "text-foreground")}
@@ -71,7 +73,7 @@ export function DataTable<R>({ columns, rows, sortKey, rowKey, onRow, maxHeight 
             <TableRow key={rowKey(r, i)} className={onRow ? "cursor-pointer" : undefined}
               onClick={onRow ? e => !(e.target as Element).closest("a") && onRow(r) : undefined}>
               {columns.map(col => (
-                <TableCell key={col.key} className={cn("py-2", col.num && "text-right", col.className)}>{col.render(r)}</TableCell>
+                <TableCell key={col.key} className={cn("py-1.5", col.num && "text-right", col.className)}>{col.render(r)}</TableCell>
               ))}
             </TableRow>
           ))}
@@ -83,7 +85,7 @@ export function DataTable<R>({ columns, rows, sortKey, rowKey, onRow, maxHeight 
 
 export function Empty({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn("grid min-h-40 place-items-center px-4 py-6 text-center text-[13px] text-balance text-muted-foreground", className)}>
+    <div className={cn("grid min-h-24 flex-1 place-items-center px-3 py-4 text-center text-xs text-balance text-muted-foreground", className)}>
       {children}
     </div>
   )
@@ -91,43 +93,90 @@ export function Empty({ children, className }: { children: ReactNode; className?
 
 // ---------- cards ----------
 
-/** A card for one chart, with a switch to its table view: every value stays readable without hover. */
-export function ChartCard({ title, description, action, table, children, className }: {
+export const CHART_H = 150
+
+/**
+ * A chart that fills what is left of its card, at least CHART_H tall. The chart sits in an absolute
+ * layer, so it takes the height the board row gives it and never pushes the row taller.
+ */
+export function FillChart({ className, ...props }: ComponentProps<typeof ChartContainer>) {
+  return (
+    <div className={cn("relative min-w-0 flex-1", className)} style={{ minHeight: CHART_H }}>
+      <ChartContainer className="absolute inset-0 aspect-auto" {...props} />
+    </div>
+  )
+}
+
+/**
+ * A board card: a one-line title with an optional figure beside it, a one-line note, and a menu
+ * holding the card's display options. A chart card can switch to its table view, so every value
+ * stays readable without hover.
+ */
+export function ChartCard({ title, figure, description, menu, table, children, className }: {
   title: ReactNode
+  figure?: ReactNode
   description?: ReactNode
-  action?: ReactNode
+  menu?: ReactNode
   table?: { columns: Column<Record<string, unknown>>[]; rows: Record<string, unknown>[]; rowKey: (r: Record<string, unknown>, i: number) => string }
   children: ReactNode
   className?: string
 }) {
   const [asTable, setAsTable] = useState(false)
   return (
-    <Card className={cn("min-w-0 gap-3", className)}>
-      <CardHeader className="max-sm:grid-cols-1!">
-        <CardTitle className="text-sm font-semibold">{title}</CardTitle>
-        {description && <CardDescription className="text-[13px]">{description}</CardDescription>}
-        {(action || table) && (
-          <CardAction className="flex flex-wrap items-center gap-2 max-sm:col-start-1! max-sm:row-span-1! max-sm:row-start-3! max-sm:mt-2 max-sm:justify-self-start!">
-            {!asTable && action}
-            {table && <TableToggle on={asTable} onChange={setAsTable} />}
-          </CardAction>
+    <Card className={cn("h-full min-w-0 gap-2 py-3 [--card-spacing:--spacing(3)]", className)}>
+      <div className="grid gap-0.5 px-3">
+        <div className="flex min-h-6 items-center gap-2">
+          <h3 className="truncate text-[13px] font-semibold">{title}</h3>
+          {figure != null && <span className="numeric truncate text-[13px] text-muted-foreground">{figure}</span>}
+          {(menu || table) && (
+            <CardMenu label={typeof title === "string" ? title : "Card"}>
+              {!asTable && menu}
+              {table && (
+                <DropdownMenuGroup>
+                  {menu && !asTable && <DropdownMenuSeparator />}
+                  <DropdownMenuCheckboxItem checked={asTable} onCheckedChange={setAsTable}>Show as a table</DropdownMenuCheckboxItem>
+                </DropdownMenuGroup>
+              )}
+            </CardMenu>
+          )}
+        </div>
+        {description && (
+          <p className="truncate text-xs text-muted-foreground" title={typeof description === "string" ? description : undefined}>{description}</p>
         )}
-      </CardHeader>
-      <CardContent className="min-w-0">
-        {asTable && table ? <DataTable columns={table.columns} rows={table.rows} rowKey={table.rowKey} maxHeight={360} /> : children}
+      </div>
+      <CardContent className="flex min-h-0 min-w-0 flex-1 flex-col">
+        {asTable && table ? <DataTable columns={table.columns} rows={table.rows} rowKey={table.rowKey} maxHeight={CHART_H + 40} /> : children}
       </CardContent>
     </Card>
   )
 }
 
-/** Switches a chart to its table view and back. */
-export function TableToggle({ on, onChange }: { on: boolean; onChange: (on: boolean) => void }) {
+/** The card's options menu, behind one small button at the right of the title. */
+function CardMenu({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <Button variant="outline" size="sm" className="h-7 gap-1.5 px-2 text-xs text-muted-foreground"
-      aria-pressed={on} onClick={() => onChange(!on)} title={on ? "Show as a chart" : "Show as a table"}>
-      {on ? <ChartColumnBig className="size-3.5" /> : <Table2 className="size-3.5" />}
-      {on ? "Chart" : "Table"}
-    </Button>
+    <DropdownMenu>
+      <DropdownMenuTrigger render={<Button variant="ghost" size="icon" className="ml-auto size-6 shrink-0 text-muted-foreground hover:text-foreground" aria-label={`${label} options`} />}>
+        <Ellipsis className="size-4" />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-auto min-w-52">{children}</DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+/** A labelled set of choices in a card menu. */
+export function MenuChoice<T extends string>({ label, value, options, onChange }: {
+  label: string
+  value: T
+  options: { value: T; label: string }[]
+  onChange: (v: T) => void
+}) {
+  return (
+    <DropdownMenuGroup>
+      <DropdownMenuLabel>{label}</DropdownMenuLabel>
+      <DropdownMenuRadioGroup value={value} onValueChange={v => onChange(v as T)}>
+        {options.map(o => <DropdownMenuRadioItem key={o.value} value={o.value}>{o.label}</DropdownMenuRadioItem>)}
+      </DropdownMenuRadioGroup>
+    </DropdownMenuGroup>
   )
 }
 
@@ -143,13 +192,13 @@ export function Legend({ items, hidden, onToggle, line = false, extra }: {
 }) {
   if (items.length < 2 && !extra) return null
   return (
-    <div className="-mx-2 -mt-1 mb-2 flex flex-wrap gap-0.5">
+    <div className="-mx-1.5 mb-1 flex flex-wrap gap-0.5">
       {items.length > 1 && items.map(it => {
         const off = hidden?.has(it.key) ?? false
         return (
           <button key={it.key} type="button" aria-pressed={!off} disabled={!onToggle}
             onClick={() => onToggle?.(it.key)}
-            className={cn("inline-flex h-7 items-center gap-2 rounded-md px-2 text-[13px] text-muted-foreground transition-[color,background-color,opacity] enabled:hover:bg-accent enabled:hover:text-foreground disabled:cursor-default",
+            className={cn("inline-flex h-6 items-center gap-1.5 rounded-md px-1.5 text-xs text-muted-foreground transition-[color,background-color,opacity] enabled:hover:bg-accent enabled:hover:text-foreground disabled:cursor-default",
               off && "opacity-45")}>
             <i className={cn("shrink-0", line ? "h-[3px] w-3.5 rounded-full" : "size-2.5 rounded-[3px]")} style={{ background: it.color }} />
             {it.label}
@@ -268,13 +317,13 @@ export function RankList({ rows, fmt, empty = "Nothing in this range" }: {
   if (!rows.length) return <Empty>{empty}</Empty>
   const max = Math.max(1, ...rows.map(r => r.n))
   return (
-    <ul className="grid grid-cols-[minmax(0,42%)_minmax(48px,1fr)_auto] items-center gap-x-3 gap-y-[7px] text-[13px]">
+    <ul className="grid max-h-48 grid-cols-[minmax(0,42%)_minmax(40px,1fr)_auto] content-start items-center gap-x-2.5 gap-y-[6px] overflow-y-auto pr-1 text-xs">
       {rows.map(r => {
         const failedShare = r.failed ? r.failed / r.n : 0
         return (
           <li key={r.label} className="contents">
             <span className="truncate" title={r.label}>{r.label}</span>
-            <span className="flex h-2 overflow-hidden rounded-full bg-track" aria-hidden>
+            <span className="flex h-1.5 overflow-hidden rounded-full bg-track" aria-hidden>
               <span className="flex h-full min-w-[3px] gap-[2px] overflow-hidden rounded-full" style={{ width: `${(100 * r.n) / max}%` }}>
                 <b className="h-full flex-1 bg-chart-1" />
                 {failedShare > 0 && <b className="h-full bg-critical" style={{ flexBasis: `${Math.max(failedShare * 100, 2)}%` }} />}
@@ -282,7 +331,7 @@ export function RankList({ rows, fmt, empty = "Nothing in this range" }: {
             </span>
             <span className="numeric text-right font-medium whitespace-nowrap">
               {fmt(r.n)}
-              {r.note && <small className="ml-1.5 text-[13px] font-normal text-muted-foreground">{r.note}</small>}
+              {r.note && <small className="ml-1.5 text-xs font-normal text-muted-foreground">{r.note}</small>}
             </span>
           </li>
         )

@@ -44,7 +44,6 @@
   --color-foreground: var(--foreground);
   --color-background: var(--background);
   --color-header: var(--header);
-  --color-tab-on: var(--tab-on);
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);
@@ -54,107 +53,105 @@
   --radius-4xl: calc(var(--radius) * 2.6);
 }
 
-/* Control room. Dark first: a near-black page, panels a step up, hairline borders, one amber
-   accent for the active tab and focus. Chart slots 1-8 are a palette validated for colour-blind
-   separation and contrast in each theme (dataviz validate_palette.js); a model, seat or
-   project keeps its slot in both. Status colors only ever mean good, warning, critical. */
+/* Catppuccin: Latte in light, Mocha in dark (catppuccin.com/palette). The page is crust, the top bar
+   mantle, cards base, and mauve is the one accent. Chart slots 1-7 are Catppuccin accents in the order
+   with the widest colour-blind separation (dataviz validate_palette.js); peach and yellow are left out.
+   A model, seat or project keeps its slot in both themes. Red, yellow and green only mean status. */
 :root {
   color-scheme: light;
   --radius: 0.5rem;
-  --background: #f3f4f6;
-  --header: #ffffff;
-  --foreground: #111318;
-  --card: #ffffff;
-  --card-foreground: #111318;
-  --popover: #ffffff;
-  --popover-foreground: #111318;
-  --primary: #111318;
-  --primary-foreground: #ffffff;
-  --secondary: #eef0f3;
-  --secondary-foreground: #111318;
-  --muted: #eef0f3;
-  --muted-foreground: #5b616d;
-  --accent: #eceef2;
-  --accent-foreground: #111318;
-  --destructive: #dc2626;
-  --border: #e2e5ea;
-  --input: #d6dae1;
-  --ring: #d97706;
-  --track: #e9ebef;
-  --link: #1d4ed8;
-  --tab-on: #d97706;
-  --control-hover: color-mix(in oklch, var(--card), var(--foreground) 6%);
-  --segment-hover: color-mix(in oklch, var(--muted), var(--foreground) 6%);
-  --segment-on: var(--card);
+  --background: #dce0e8;
+  --header: #e6e9ef;
+  --foreground: #4c4f69;
+  --card: #eff1f5;
+  --card-foreground: #4c4f69;
+  --popover: #eff1f5;
+  --popover-foreground: #4c4f69;
+  --primary: #8839ef;
+  --primary-foreground: #eff1f5;
+  --secondary: #e6e9ef;
+  --secondary-foreground: #4c4f69;
+  --muted: #e6e9ef;
+  --muted-foreground: #5c5f77;
+  --accent: #dce0e8;
+  --accent-foreground: #4c4f69;
+  --destructive: #d20f39;
+  --border: #ccd0da;
+  --input: #bcc0cc;
+  --ring: #8839ef;
+  --track: #dce0e8;
+  --link: #1e66f5;
+  --control-hover: #e6e9ef;
+  --segment-hover: #dce0e8;
+  --segment-on: #eff1f5;
 
-  --chart-1: #d97706;
-  --chart-2: #2563eb;
-  --chart-3: #059669;
-  --chart-4: #ea580c;
-  --chart-5: #7c3aed;
-  --chart-6: #e11d48;
-  --chart-7: #0891b2;
-  --chart-8: #65a30d;
-  --chart-other: #a1a7b0;
-  --seq-1: #fdecc8;
-  --seq-2: #fbd38a;
-  --seq-3: #f7b84a;
-  --seq-4: #ee9b13;
-  --seq-5: #d97706;
-  --seq-6: #b45309;
-  --seq-7: #7c3a06;
-  --good: #16a34a;
-  --warning: #e5a50a;
-  --critical: #dc2626;
+  --chart-1: #8839ef;
+  --chart-2: #179299;
+  --chart-3: #1e66f5;
+  --chart-4: #e64553;
+  --chart-5: #7287fd;
+  --chart-6: #40a02b;
+  --chart-7: #209fb5;
+  --chart-8: #ea76cb;
+  --chart-other: #9ca0b0;
+  --seq-1: color-mix(in oklab, #8839ef 12%, #eff1f5);
+  --seq-2: color-mix(in oklab, #8839ef 26%, #eff1f5);
+  --seq-3: color-mix(in oklab, #8839ef 40%, #eff1f5);
+  --seq-4: color-mix(in oklab, #8839ef 55%, #eff1f5);
+  --seq-5: color-mix(in oklab, #8839ef 72%, #eff1f5);
+  --seq-6: #8839ef;
+  --seq-7: color-mix(in oklab, #8839ef 70%, #4c4f69);
+  --good: #40a02b;
+  --warning: #df8e1d;
+  --critical: #d20f39;
 }
 
 .dark {
   color-scheme: dark;
-  --background: #0b0d11;
-  --header: #0f1218;
-  --foreground: #e9ecf1;
-  --card: #12151b;
-  --card-foreground: #e9ecf1;
-  --popover: #171b23;
-  --popover-foreground: #e9ecf1;
-  --primary: #e9ecf1;
-  --primary-foreground: #0b0d11;
-  --secondary: #1a1e26;
-  --secondary-foreground: #e9ecf1;
-  --muted: #171b23;
-  --muted-foreground: #8b93a1;
-  --accent: #1e232d;
-  --accent-foreground: #e9ecf1;
-  --destructive: #f05252;
-  --border: #222833;
-  --input: #2c3340;
-  --ring: #f5a524;
-  --track: #1e232d;
-  --link: #7cb8f6;
-  --tab-on: #f5a524;
-  --control-hover: #1e232d;
-  --segment-hover: #1e232d;
-  --segment-on: #262c38;
+  --background: #11111b;
+  --header: #181825;
+  --foreground: #cdd6f4;
+  --card: #1e1e2e;
+  --card-foreground: #cdd6f4;
+  --popover: #313244;
+  --popover-foreground: #cdd6f4;
+  --primary: #cba6f7;
+  --primary-foreground: #11111b;
+  --secondary: #313244;
+  --secondary-foreground: #cdd6f4;
+  --muted: #181825;
+  --muted-foreground: #a6adc8;
+  --accent: #313244;
+  --accent-foreground: #cdd6f4;
+  --destructive: #f38ba8;
+  --border: #313244;
+  --input: #45475a;
+  --ring: #cba6f7;
+  --track: #313244;
+  --link: #89b4fa;
+  --control-hover: #313244;
+  --segment-hover: #313244;
+  --segment-on: #45475a;
 
-  --chart-1: #d48a00;
-  --chart-2: #42a3ec;
-  --chart-3: #32b487;
-  --chart-4: #ea763c;
-  --chart-5: #9b87f6;
-  --chart-6: #ed6c7b;
-  --chart-7: #0fadc9;
-  --chart-8: #7aae34;
-  --chart-other: #5a616d;
-  --seq-1: #2a1f0a;
-  --seq-2: #4a330b;
-  --seq-3: #6e4a0c;
-  --seq-4: #96640e;
-  --seq-5: #c4820f;
-  --seq-6: #eda221;
-  --seq-7: #f8c466;
-  --good: #22c55e;
-  --warning: #f5a524;
-  --critical: #f05252;
+  --chart-1: #cba6f7;
+  --chart-2: #94e2d5;
+  --chart-3: #89b4fa;
+  --chart-4: #eba0ac;
+  --chart-5: #b4befe;
+  --chart-6: #a6e3a1;
+  --chart-7: #74c7ec;
+  --chart-8: #f5c2e7;
+  --chart-other: #6c7086;
+  --seq-1: color-mix(in oklab, #cba6f7 14%, #1e1e2e);
+  --seq-2: color-mix(in oklab, #cba6f7 27%, #1e1e2e);
+  --seq-3: color-mix(in oklab, #cba6f7 41%, #1e1e2e);
+  --seq-4: color-mix(in oklab, #cba6f7 56%, #1e1e2e);
+  --seq-5: color-mix(in oklab, #cba6f7 72%, #1e1e2e);
+  --seq-6: #cba6f7;
+  --seq-7: color-mix(in oklab, #cba6f7 55%, #f5e0dc);
+  --good: #a6e3a1;
+  --warning: #f9e2af;
+  --critical: #f38ba8;
 }
 
 @property --fade-l { syntax: "<length>"; inherits: false; initial-value: 0px; }

@@ -1,4 +1,3 @@
-import { useEffect, useState, type ReactNode } from "react"
 import { Monitor, Moon, RefreshCw, Sun } from "lucide-react"
 import { cn } from "@/lib/utils"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
@@ -8,46 +7,19 @@ import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { fmt, scopeText, UNIT_LABELS } from "@/lib/format"
 import { useTheme, type ThemeChoice } from "@/lib/theme"
 import { REFRESH_MODES, refreshEvery, useNow, type Filters, type RefreshMode } from "@/lib/use-dashboard"
-import { SectionBoundary } from "@/components/section-boundary"
 import { control, segmented } from "@/components/controls"
+import { seatName } from "@/components/panels/seats"
 import { RANGES, type Dashboard, type Range, type Unit } from "@/lib/types"
-
-export const SECTIONS = [
-  { id: "now", label: "Now" },
-  { id: "period", label: "This period" },
-  { id: "sessions", label: "Sessions" },
-  { id: "rhythm", label: "Rhythm" },
-  { id: "where", label: "Where it goes" },
-  { id: "shipping", label: "Shipping" },
-  { id: "health", label: "Health" },
-  { id: "history", label: "History" },
-] as const
 
 const STALE_INTERVALS = 3
 const ALL = "all"
 
-/** The section crossing the upper part of the viewport. */
-function useActiveSection(ready: boolean) {
-  const [active, setActive] = useState<string>(SECTIONS[0].id)
-  useEffect(() => {
-    const io = new IntersectionObserver(entries => {
-      for (const e of entries) if (e.isIntersecting) setActive(e.target.id)
-    }, { rootMargin: "-20% 0px -70% 0px" })
-    SECTIONS.forEach(s => {
-      const el = document.getElementById(s.id)
-      if (el) io.observe(el)
-    })
-    return () => io.disconnect()
-  }, [ready])
-  return active
-}
-
 function Mark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 16 16" className={className} aria-hidden>
-      <rect x="1" y="9" width="3" height="6" rx="1" fill="#42a3ec" />
-      <rect x="6.5" y="5" width="3" height="10" rx="1" fill="#42a3ec" />
-      <rect x="12" y="1" width="3" height="14" rx="1" fill="#f5a524" />
+      <rect x="1" y="9" width="3" height="6" rx="1" fill="#89b4fa" />
+      <rect x="6.5" y="5" width="3" height="10" rx="1" fill="#89b4fa" />
+      <rect x="12" y="1" width="3" height="14" rx="1" fill="#cba6f7" />
     </svg>
   )
 }
@@ -161,13 +133,9 @@ function ProjectPicker({ value, onChange, projects }: { value: string; onChange:
   )
 }
 
-/**
- * The control bar: brand, section tabs and theme on top; the scope, filters and freshness below.
- * Both rows stick, so the filters stay in reach while reading any section.
- */
-export function TopBar({ d, ready, filters, setFilter, fetchedAt, failing, mode, setRefreshMode, refresh, refreshing }: {
+/** The control bar: brand, scope and filters, freshness, refresh and theme, in one row that wraps on narrow screens. */
+export function TopBar({ d, filters, setFilter, fetchedAt, failing, mode, setRefreshMode, refresh, refreshing }: {
   d: Dashboard | null
-  ready: boolean
   filters: Filters
   setFilter: <K extends keyof Filters>(k: K, v: Filters[K]) => void
   fetchedAt: number
@@ -177,31 +145,13 @@ export function TopBar({ d, ready, filters, setFilter, fetchedAt, failing, mode,
   refresh: () => void
   refreshing: boolean
 }) {
-  const active = useActiveSection(ready)
-  const seatName = (n: number) => (n === 1 ? "Seat 1 · home" : `Seat ${n}`)
   return (
     <header className="dark relative top-0 z-30 border-b bg-header text-foreground md:sticky">
-      <div className="border-b"><div className="mx-auto flex max-w-[1680px] flex-wrap items-center gap-x-6 px-4 md:h-12 md:flex-nowrap md:px-5">
-        <a href="#now" className="flex h-12 items-center gap-2 rounded-md text-sm font-bold tracking-tight whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-3 py-2 md:px-4">
+        <span className="flex items-center gap-2 pr-1 text-sm font-bold tracking-tight whitespace-nowrap">
           <Mark className="size-[18px]" />Claude dashboard
-        </a>
-        <nav aria-label="Sections" className="order-last -mx-4 w-[calc(100%+2rem)] overflow-x-auto px-2 scroll-fade-x md:order-none md:mx-0 md:h-full md:w-auto md:px-0">
-          <ul className="flex h-10 md:h-full">
-            {SECTIONS.map(s => (
-              <li key={s.id}>
-                <a href={`#${s.id}`} aria-current={active === s.id ? "location" : undefined}
-                  className={cn("flex h-full items-center px-3 text-sm font-medium whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:text-foreground",
-                    active === s.id && "text-foreground shadow-[inset_0_-2px_0_var(--tab-on)]")}>
-                  {s.label}
-                </a>
-              </li>
-            ))}
-          </ul>
-        </nav>
-        <div className="ml-auto flex items-center gap-2"><ThemeSwitch /></div>
-      </div></div>
-      <div className="mx-auto flex max-w-[1680px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 md:px-5">
-        <span className="text-sm font-semibold whitespace-nowrap">{d ? scopeText(d) : "Last 7 days"}</span>
+        </span>
+        <span className="text-[13px] font-medium whitespace-nowrap text-muted-foreground">{d ? scopeText(d) : "Last 7 days"}</span>
         <ToggleGroup size="sm" spacing={0.5} aria-label="Time range" value={[filters.range]}
           onValueChange={v => v[0] && setFilter("range", v[0] as Range)} className={segmented.group}>
           {RANGES.map(r => <ToggleGroupItem key={r} value={r} className={cn(segmented.item, "numeric")}>{r}</ToggleGroupItem>)}
@@ -218,29 +168,17 @@ export function TopBar({ d, ready, filters, setFilter, fetchedAt, failing, mode,
         <span className="ml-auto inline-flex items-center gap-1">
           <Live fetchedAt={fetchedAt} failing={failing} mode={mode} />
           <RefreshControl mode={mode} setMode={setRefreshMode} refresh={refresh} refreshing={refreshing} />
+          <ThemeSwitch />
         </span>
       </div>
     </header>
   )
 }
 
-/** A section opens with its title and one sentence that says what its data shows. */
-export function Section({ id, title, lead, children }: { id: string; title: string; lead?: ReactNode; children: ReactNode }) {
-  return (
-    <section id={id} aria-labelledby={`${id}-h`} className="mt-12 first:mt-2">
-      <div className="mb-4 grid gap-1">
-        <h2 id={`${id}-h`} className="text-xl font-semibold tracking-tight">{title}</h2>
-        {lead && <p className="max-w-[90ch] text-[15px] text-muted-foreground">{lead}</p>}
-      </div>
-      <SectionBoundary name={title}>{children}</SectionBoundary>
-    </section>
-  )
-}
-
 export function Footer({ d }: { d: Dashboard }) {
   const h = d.health
   return (
-    <footer className="numeric mx-auto grid w-full max-w-[1680px] gap-2 border-t px-4 pt-4 pb-8 text-xs text-muted-foreground md:px-5">
+    <footer className="numeric grid w-full gap-2 border-t px-3 pt-4 pb-8 text-xs text-muted-foreground md:px-4">
       <div className="flex flex-wrap gap-x-4 gap-y-1">
         {Object.entries(d.status).map(([name, st]) => (
           <span key={name} className={cn("inline-flex items-center gap-1.5", st.error && "text-critical")}>

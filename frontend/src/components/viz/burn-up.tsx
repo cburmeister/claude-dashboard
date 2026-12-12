@@ -41,14 +41,14 @@ export function BurnUp({ l, samples, now }: { l: Limit; samples: [number, number
   const verdict = l.percent >= 100 ? "Used up" : runsOutAt ? `Runs out ${when.format(runsOutAt)}` : atReset != null ? `${fmt.pct100(atReset)} at reset` : "Too early to tell"
   const span = len <= 6 * HOUR ? tickHour : tick
   return (
-    <figure className="grid gap-2">
+    <figure className="grid min-w-0 gap-1">
       <figcaption className="flex items-baseline justify-between gap-2">
-        <span className="text-[13px] text-muted-foreground">{limitLabel(l.kind)}</span>
-        <b className="text-xl font-bold tracking-tight">{fmt.pct100(l.percent)}</b>
+        <span className="truncate text-xs text-muted-foreground">{limitLabel(l.kind)}</span>
+        <b className="numeric text-base font-bold tracking-tight">{fmt.pct100(l.percent)}</b>
       </figcaption>
-      <ChartContainer config={{ used: { label: "Used", color }, projected: { label: "At this pace", color } }} className="aspect-auto h-24 w-full"
+      <ChartContainer config={{ used: { label: "Used", color }, projected: { label: "At this pace", color } }} className="aspect-auto h-12 w-full"
         role="img" aria-label={`${limitLabel(l.kind)}: ${fmt.pct100(l.percent)} used. ${verdict}. Resets ${when.format(reset)}. A dotted line marks use before readings began, assumed to start from zero.`}>
-        <ComposedChart data={rows} margin={{ top: 6, right: 6, bottom: 0, left: 6 }}>
+        <ComposedChart data={rows} margin={{ top: 4, right: 4, bottom: 2, left: 4 }}>
           <defs>
             <linearGradient id={`bu-${l.kind}-${Math.round(start)}`} x1="0" x2="0" y1="0" y2="1">
               <stop offset="0%" stopColor={color} stopOpacity={0.3} />
@@ -66,16 +66,13 @@ export function BurnUp({ l, samples, now }: { l: Limit; samples: [number, number
             connectNulls dot={false} activeDot={false} />
           <Line dataKey="projected" type="linear" stroke={color} strokeWidth={1.75} strokeDasharray="5 4" isAnimationActive={false}
             connectNulls dot={false} activeDot={false} />
-          <ReferenceDot x={now} y={l.percent} r={4} fill={color} stroke="var(--card)" strokeWidth={2} />
-          {runsOutAt && <ReferenceDot x={runsOutAt} y={100} r={4} fill="var(--critical)" stroke="var(--card)" strokeWidth={2} />}
+          <ReferenceDot x={now} y={l.percent} r={3} fill={color} stroke="var(--card)" strokeWidth={1.5} />
+          {runsOutAt && <ReferenceDot x={runsOutAt} y={100} r={3} fill="var(--critical)" stroke="var(--card)" strokeWidth={2} />}
         </ComposedChart>
       </ChartContainer>
-      <div className="-mt-1 flex justify-between text-[11px] text-muted-foreground">
-        <span>{span.format(start)}</span><span>{span.format(reset)}</span>
-      </div>
-      <p className="grid text-[13px] leading-snug">
-        <span className={tone === "critical" ? "font-semibold text-critical" : "text-foreground"}>{verdict}</span>
-        <span className="text-muted-foreground">Resets {when.format(reset)}</span>
+      <p className="grid text-xs leading-snug" title={`Window ${span.format(start)} to ${span.format(reset)}`}>
+        <span className={tone === "critical" ? "truncate font-semibold text-critical" : "truncate text-foreground"}>{verdict}</span>
+        <span className="truncate text-muted-foreground">Resets {when.format(reset)}</span>
       </p>
     </figure>
   )

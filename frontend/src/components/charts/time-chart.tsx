@@ -1,22 +1,17 @@
 import { useState, type ReactNode } from "react"
 import { Area, Bar, CartesianGrid, ComposedChart, Line, Tooltip, XAxis, YAxis } from "recharts"
-import { ChartArea, ChartColumnStacked, ChartSpline, History, Percent } from "lucide-react"
-import { cn } from "@/lib/utils"
-import { ChartContainer } from "@/components/ui/chart"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { Toggle } from "@/components/ui/toggle"
-import { segmented } from "@/components/controls"
-import { ChartCard, Empty, Legend, axisTick, seriesTable, stackShape, useHidden, type Fmt, type SeriesDef } from "@/components/charts/kit"
+import { DropdownMenuCheckboxItem, DropdownMenuGroup, DropdownMenuSeparator } from "@/components/ui/dropdown-menu"
+import { ChartCard, Empty, FillChart, Legend, MenuChoice, axisTick, seriesTable, stackShape, useHidden, type Fmt, type SeriesDef } from "@/components/charts/kit"
 import { bucketLabel, fmt, tickLabel } from "@/lib/format"
 import type { Dashboard } from "@/lib/types"
 
 export type View = "bars" | "lines" | "area" | "share"
 
-const VIEWS: { value: View; label: string; icon: typeof ChartArea }[] = [
-  { value: "bars", label: "Stacked bars", icon: ChartColumnStacked },
-  { value: "lines", label: "Lines", icon: ChartSpline },
-  { value: "area", label: "Stacked area", icon: ChartArea },
-  { value: "share", label: "Share of total", icon: Percent },
+const VIEWS: { value: View; label: string }[] = [
+  { value: "bars", label: "Stacked bars" },
+  { value: "lines", label: "Lines" },
+  { value: "area", label: "Stacked area" },
+  { value: "share", label: "Share of total" },
 ]
 
 export type ChartOpts = { view: View; compare: boolean }
@@ -47,7 +42,7 @@ export function useChartOptions(id: string, defaults: ChartOpts): [ChartOpts, (p
   return [opts, set]
 }
 
-/** The view switch and the compare toggle for a chart card's header. */
+/** A chart's display options as card menu entries: how to draw it, and whether to overlay the previous period. */
 export function ChartOptions({ opts, set, views = VIEWS.map(v => v.value), compare = true }: {
   opts: ChartOpts
   set: (patch: Partial<ChartOpts>) => void
@@ -55,28 +50,18 @@ export function ChartOptions({ opts, set, views = VIEWS.map(v => v.value), compa
   compare?: boolean
 }) {
   const shown = VIEWS.filter(v => views.includes(v.value))
-  const canCompare = compare && opts.view !== "share"
   return (
-    <div className="flex items-center gap-1.5">
-      {shown.length > 1 && (
-        <ToggleGroup size="sm" spacing={0.5} aria-label="Chart type" value={[opts.view]} className={segmented.group}
-          onValueChange={v => v[0] && set({ view: v[0] as View })}>
-          {shown.map(v => (
-            <ToggleGroupItem key={v.value} value={v.value} aria-label={v.label} title={v.label} className={cn(segmented.item, "px-2")}>
-              <v.icon className="size-3.5" />
-            </ToggleGroupItem>
-          ))}
-        </ToggleGroup>
-      )}
+    <>
+      {shown.length > 1 && <MenuChoice label="Draw as" value={opts.view} options={shown} onChange={v => set({ view: v })} />}
       {compare && (
-        <Toggle size="sm" pressed={opts.compare && canCompare} disabled={!canCompare} onPressedChange={p => set({ compare: p })}
-          aria-label="Compare with the previous period" title={canCompare ? "Compare with the previous period" : "Not available for share of total"}
-          className={cn(segmented.item, "h-8 gap-1.5 border border-transparent px-2.5 aria-pressed:border-border")}>
-          <History className="size-3.5" />
-          <span className="hidden sm:inline">Compare</span>
-        </Toggle>
+        <DropdownMenuGroup>
+          <DropdownMenuSeparator />
+          <DropdownMenuCheckboxItem checked={opts.compare} disabled={opts.view === "share"} onCheckedChange={c => set({ compare: c })}>
+            Compare with the previous period
+          </DropdownMenuCheckboxItem>
+        </DropdownMenuGroup>
       )}
-    </div>
+    </>
   )
 }
 
@@ -87,13 +72,12 @@ const PREV = "__prev"
  * One time series, drawn as stacked bars, lines, stacked area, or each series' share of the total,
  * with the previous period's total as a dashed line when `compare` is given.
  */
-export function TimeChart({ d, series, fmt: f, view, compare, height = 220, hidden }: {
+export function TimeChart({ d, series, fmt: f, view, compare, hidden }: {
   d: Dashboard
   series: SeriesDef[]
   fmt: Fmt
   view: View
   compare?: (number | null)[] | null
-  height?: number
   hidden?: Set<string>
 }) {
   const visible = series.filter(s => !hidden?.has(s.key))
@@ -115,12 +99,12 @@ export function TimeChart({ d, series, fmt: f, view, compare, height = 220, hidd
   const yFmt: Fmt = share ? (v, full) => fmt.pct(v, full ? 1 : 0) : f
   if (!d.x.length) return <Empty>No data in this range yet</Empty>
   return (
-    <ChartContainer config={config} className="aspect-auto w-full" style={{ height }}>
-      <ComposedChart data={rows} syncId="time" margin={{ top: 6, right: 6, bottom: 0, left: 0 }} barCategoryGap="22%">
+    <FillChart config={config}>
+      <ComposedChart data={rows} margin={{ top: 6, right: 6, bottom: 0, left: 0 }} barCategoryGap="22%">
         <CartesianGrid vertical={false} />
-        <XAxis dataKey="t" tickLine={false} axisLine={false} tickMargin={8} minTickGap={32} tick={axisTick}
+        <XAxis dataKey="t" tickLine={false} axisLine={false} tickMargin={6} minTickGap={32} tick={axisTick}
           tickFormatter={t => tickLabel(Number(t), d)} />
-        <YAxis width={48} tickLine={false} axisLine={false} tick={axisTick} tickFormatter={v => yFmt(Number(v))}
+        <YAxis width={40} tickLine={false} axisLine={false} tick={axisTick} tickFormatter={v => yFmt(Number(v))}
           domain={share ? [0, 1] : [0, "auto"]} ticks={share ? [0, 0.25, 0.5, 0.75, 1] : undefined} allowDecimals={!share && view !== "bars"} />
         <Tooltip isAnimationActive={false} cursor={view === "bars" ? { fill: "var(--accent)", radius: 4 } : { stroke: "var(--border)" }}
           content={p => {
@@ -172,14 +156,14 @@ export function TimeChart({ d, series, fmt: f, view, compare, height = 220, hidd
             connectNulls isAnimationActive={false} activeDot={false} legendType="none" />
         )}
       </ComposedChart>
-    </ChartContainer>
+    </FillChart>
   )
 }
 
 /** The legend entry for the dashed previous-period line. */
 export function CompareKey() {
   return (
-    <span className="inline-flex h-7 items-center gap-2 px-2 text-[13px] text-muted-foreground">
+    <span className="inline-flex h-6 items-center gap-1.5 px-1.5 text-xs text-muted-foreground">
       <i className="h-0 w-3.5 border-t-2 border-dashed border-muted-foreground" />
       Previous period
     </span>
@@ -187,9 +171,10 @@ export function CompareKey() {
 }
 
 /** A chart card for one time series, with its display options, legend, and table view. */
-export function TimeCard({ id, title, description, d, series, fmt: f, compare, defaults = { view: "bars", compare: false }, views, className, height }: {
+export function TimeCard({ id, title, figure, description, d, series, fmt: f, compare, defaults = { view: "bars", compare: false }, views, className }: {
   id: string
   title: ReactNode
+  figure?: ReactNode
   description?: ReactNode
   d: Dashboard
   series: SeriesDef[]
@@ -198,16 +183,15 @@ export function TimeCard({ id, title, description, d, series, fmt: f, compare, d
   defaults?: ChartOpts
   views?: View[]
   className?: string
-  height?: number
 }) {
   const [opts, set] = useChartOptions(id, defaults)
   const { hidden, toggle } = useHidden()
   const comparing = opts.compare && !!compare && opts.view !== "share"
   return (
-    <ChartCard className={className} title={title} description={description} table={seriesTable(d, series, f)}
-      action={<ChartOptions opts={opts} set={set} views={views} compare={!!compare} />}>
+    <ChartCard className={className} title={title} figure={figure} description={description} table={seriesTable(d, series, f)}
+      menu={<ChartOptions opts={opts} set={set} views={views} compare={!!compare} />}>
       <Legend items={series} hidden={hidden} onToggle={toggle} extra={comparing ? <CompareKey /> : null} />
-      <TimeChart d={d} series={series} fmt={f} view={opts.view} compare={comparing ? compare : null} hidden={hidden} height={height} />
+      <TimeChart d={d} series={series} fmt={f} view={opts.view} compare={comparing ? compare : null} hidden={hidden} />
     </ChartCard>
   )
 }

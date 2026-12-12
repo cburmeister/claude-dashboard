@@ -200,6 +200,7 @@ export type TimelineSession = {
   lines_removed: number | null
   seat: number | null
   compactions: number
+  busy: number | null
   spans: [number, number][]
   live: boolean
 }

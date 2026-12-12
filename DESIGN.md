@@ -1,17 +1,14 @@
 # Design
 
-The dashboard is a working tool: it is read at a glance and scanned in
-detail. The page reads top to bottom as eight questions, in the order they
-come up: what is running and which limits will run out, what this period
-cost and bought, where the sessions ran, when and how I work, where the
-spend goes, what shipped, what failed, and the year so far. Each section
-opens with one sentence worked out from the data, so the page can be read
-without looking at a chart.
+The dashboard is a board of cards, like a monitoring tool: no sections and
+no headings between them, a 12-column grid that fills the window, every
+card a fixed size class with its chart filling the card. It is read at a
+glance and scanned in detail. Each card has a one-line title, the figure
+that matters beside it, a one-line note, and a menu (the ⋯ button) for its
+display options.
 
-The visual language is Control room: dark first, dense panels on a
-near-black page, hairline borders, a tab bar across the top, and one amber
-accent. Precision and density come before ornament, and data colors never
-change meaning.
+The colors are Catppuccin: Latte in light, Mocha in dark. Mauve is the one
+accent. There is no orange or yellow, except yellow for the warning status.
 
 ## Stack
 
@@ -32,98 +29,90 @@ the dashboard on 7878. `make lint` type-checks and lints.
 
 ## Tokens
 
-All tokens are in `src/index.css`: `:root` for light, `.dark` for dark. The
-theme switch in the top bar sets the `dark` class. A script in `index.html`
-sets it before first paint, so the page never flashes the wrong theme.
+All tokens are in `src/index.css`: `:root` for Latte, `.dark` for Mocha,
+with the hex values from catppuccin.com/palette. The theme switch in the top
+bar sets the `dark` class; a script in `index.html` sets it before first
+paint. The top bar is always Mocha.
 
-- **Neutrals** map onto shadcn's roles: `background`, `card`, `popover`,
-  `muted`, `accent`, `border`, `input`. Dark: a near-black page (#0b0d11),
-  panels a step up (#12151b), hairlines (#222833). Light: a grey page, white
-  panels. `header` is the top bar; `track` is the empty part of a meter.
-- **Accent** `ring` and `tab-on` are amber: the current tab's underline and
-  focus rings. Never used for text on light backgrounds.
-- **Chart slots** `chart-1` to `chart-8` run amber, sky, mint, orange,
-  violet, rose, cyan, lime, a step darker in light mode; `chart-other` is
-  grey and `seq-1` to `seq-7` an amber ramp. That order passes the dataviz
-  validator in both themes (`validate_palette.js`: lightness band, chroma,
-  colour-blind separation of neighbours, contrast). A model, seat, or
-  category keeps its slot; models skip slot 4 so amber and orange never sit
-  together. Every chart has a legend and a table view.
-- **Status** `good`, `warning`, `critical` always come with a word: a limit
-  that runs out before it resets says so in `critical`. A figure's change
-  against the previous period stays in ink: more spend or fewer reviews is
-  not good or bad by itself.
-- **Link** is a darker blue than `chart-1`, for text contrast.
+| Role | Latte | Mocha |
+|---|---|---|
+| Page (`background`) | crust #dce0e8 | crust #11111b |
+| Top bar (`header`) | Mocha mantle | mantle #181825 |
+| Card | base #eff1f5 | base #1e1e2e |
+| Border, track | surface0 #ccd0da | surface0 #313244 |
+| Text | text #4c4f69 | text #cdd6f4 |
+| Muted text | subtext1 #5c5f77 | subtext0 #a6adc8 |
+| Accent, ring, `chart-1` | mauve #8839ef | mauve #cba6f7 |
+| Link | blue #1e66f5 | blue #89b4fa |
+
+- **Chart slots** `chart-1` to `chart-7` are mauve, teal, blue, maroon,
+  lavender, green, sapphire; `chart-8` is pink and `chart-other` overlay.
+  That order has the widest separation of any order of these accents
+  (dataviz `validate_palette.js`, searched over every order of slots 2-7).
+  Both themes pass colour-blind separation. Latte passes the normal-vision
+  floor; its teal is under the chroma floor, and lavender, green and
+  sapphire are under 3:1 against the card. Mocha fails the normal-vision
+  floor (maroon and lavender, slots 4 and 5, are ΔE 13.4 apart, under 15),
+  the lightness band and the chroma floor, because Mocha accents are
+  pastel. The brief pins Catppuccin, so the hex values stay, and every
+  chart has a legend and a table view. Peach and yellow are left out of
+  the slots.
+- **Models** keep a slot: Opus 5.5 mauve, Fable 5.2 teal, Haiku 5.5 blue,
+  Sonnet 5.5 maroon, Opus 5 lavender, Fable 5.1 sapphire.
+- **Sequential** `seq-1` to `seq-7` mix mauve into the card color, for the
+  heatmaps and calendars.
+- **Status** `good` green, `warning` yellow, `critical` red, always with a
+  word. A figure's change against the previous period stays in ink.
 
 ## Type
 
-One family, Hanken Grotesk. Its figures are tabular, so numbers line up in
-tiles and tables.
+One family, Hanken Grotesk, with tabular figures.
 
 | Role | Size | Weight |
 |---|---|---|
-| Figure value | 1.75rem | 700 |
-| Section heading | 1.25rem | 600 |
-| Limit value | 1.25rem | 600 |
-| Section lead | 0.9375rem | 400 |
-| Panel title | 0.875rem | 600 |
-| Body, table, panel description | 0.8125rem | 400–500 |
-| Meta, axis | 0.6875–0.75rem | 400–500 |
+| Figure value | 1.5rem | 700 |
+| Limit value | 1rem | 700 |
+| Card title, figure beside it | 0.8125rem | 600, 400 |
+| Body, table, list, note | 0.75rem | 400–500 |
+| Axis, calendar and heatmap labels | 0.6875rem | 400 |
 
-Nothing that carries meaning is under 12px; the detector's floor.
+Nothing that carries meaning is under 11px; the design checker reports 0
+findings.
 
-## Charts
+## Cards
 
-Every chart follows the dataviz mark specs: bars at most 24px wide with a 4px
-rounded top on the topmost segment and a 2px gap between stacked segments;
-2px lines; solid hairline grid; reference lines dashed 6/4 at 1.5px in the
-muted text color, ending in their name and number. Every chart has a legend
-when it has two or more series, and a table view. Charts that share the time
-buckets share a crosshair.
-
-Time charts share one component (`src/components/charts/time-chart.tsx`):
-the card header switches the drawing (stacked bars, lines, stacked area,
-share of total) and overlays the previous period's total as a dashed line
-(not offered for share of total, which has no comparable total). Stacked
-areas use straight segments, so layers never cross between points.
-
-| Section | Concept | What it answers |
-|---|---|---|
-| Now | Running now | Sessions with a response in the last ten minutes: title, project, seat, start, cost, last reply |
-| Now | Limit burn-up | One per limit and seat: use so far across the window, a dotted lead-in where readings had not begun, the current pace dashed to the reset, the limit line, and a verdict ("Runs out Fri 9:49 PM" in the status red, or the use at reset) |
-| This period | Figures | Six numbers that say what the period bought: spend, PRs merged, lines changed, spend per merged PR, agent minutes per prompt, cache hit rate; each with its change against the period before and a sparkline |
-| This period | Spend | By model, seat, or project, as cost or output tokens. Each group's total in the header; select one to put it on the baseline in its color, with the others folded into one gray stack |
-| Sessions | Session timeline | Every session on the clock: one band per project (top eight, then the rest), one bar per stretch of activity, packed into lanes so overlaps show as parallel work; colored by model or seat; a ring marks the ones running now; select a bar to copy `claude --resume <id>` |
-| Sessions | Concurrency | Sessions running at once per slot, with the peak and the average while any ran |
-| Rhythm | When you prompt | A weekday-by-hour heatmap on the sequential ramp, with row and column totals and a readout of the cell under the pointer |
-| Rhythm | Hand-off | Agent minutes per prompt and tool calls per prompt over time: how much work each request buys |
-| Rhythm | What you delegate | Interactive against headless sessions by cost, and subagent calls by type |
-| Where it goes | Projects | A sortable table with an inline cost bar per project |
-| Where it goes | Split bar | Model and seat shares of cost as one thin bar each, shares and dollars in the key |
-| Shipping | Two years | Merged PRs per week for 104 weeks, split by whether they say Claude Code, with reviews given as a line on the same count scale |
-| Shipping | Time to merge | One dot per merged PR on a log scale of hours, with the median as a reference line |
-| Shipping | Claude Code share | The share of the org's merged PRs that say Claude Code, per week |
-| Health | Failing tools | Tools and MCP servers with 20 or more calls, by the share that failed, worst first |
-| Health | Context pressure | Sessions by peak context (under 200K up to 800K and over), with compactions |
-| Health | Cache hit rate | The hit rate per period on a zoomed scale, against the whole range as a dashed line, so a dip stands out |
-| History | Calendar | A year of days, Monday-aligned, on the sequential ramp in quantile steps: spend and prompts. Days before the data begins are outlined, not empty |
+| Card | What it answers |
+|---|---|
+| Figures | Six numbers against the period before, each with a sparkline: spend, PRs merged, lines changed, spend per merged PR, agent minutes per prompt, cache hit rate |
+| Running now | Sessions with a response in the last ten minutes |
+| Seat limits | One card per seat: a burn-up per limit (use so far, a dotted lead-in before the first reading, the current pace dashed to the reset, and when it runs out), and extra usage |
+| Spend | By model, seat or project, as cost or output (in the menu). Each group's total is a chip; select one to set it against the rest |
+| Costliest sessions | The 25 costliest sessions in range, ranked: title and project, a cost bar and amount, agent working time, and when it last ran (a green dot and "running" for live ones). Hover for the details; select a row to copy `claude --resume <id>` |
+| Sessions at once | Sessions active in each slot, with the peak and the average while any ran |
+| When you prompt | Weekday by hour on the sequential ramp, with row and column totals |
+| Prompts, agent minutes per prompt, tool calls per prompt | Time charts; the menu switches bars, lines, stacked area and share of total, and overlays the previous period |
+| Spend split, Projects | Model and seat shares as thin bars; projects ranked by cost |
+| Merged PRs, two years | My merged PRs per week for 104 weeks, split by the Claude Code line, with reviews given as a line on the same scale |
+| Time to merge, Claude Code share | One dot per merged PR on a log scale; the org's weekly share |
+| Failing tools, Context pressure, How sessions start, API errors | What failed or strained |
+| Open PRs, merged PRs, artifacts, sessions | Sortable tables that scroll inside their card |
+| Spend and prompts by day | A year as calendars; cells grow with the card |
+| Top tools, MCP servers, shell commands, skills | Ranked lists that scroll inside their card |
 
 ## Layout
 
-- Desktop: a sticky two-row bar. The top row holds the brand, the section
-  tabs (the one in view is underlined in amber) and the theme switch; the
-  second holds the range, bucket size, seat, project, freshness and refresh
-  setting. Below it, eight sections 48px apart, each a heading, a lead
-  sentence, and 8px-radius panels with 16px gaps, up to 1680px wide.
-- Time buckets are hours for 24h, days for 7d, 30d and 90d, and weeks for 1y,
-  so a bar chart holds at most about 90 bars and a 7-day view reads as 7.
-  The session timeline uses 10-minute slots up to 8 days, hours beyond.
-- Below 640px panel controls move under the panel's description, and the
-  session timeline puts each project's name above its lanes so the clock
-  keeps the full width. Below 768px the tabs become a scrolling strip under
-  the brand, and the bar scrolls away with the page.
-- Panels have a hairline border and no shadow, and nothing nests a panel in
-  a panel. Only overlays (menus, toasts, the timeline readout) have a shadow.
+- The top bar is one row: brand, date range, range and bucket size, seat,
+  project, freshness, refresh setting, theme. It sticks on wide screens.
+- The board is 12 columns from 1280px, 6 from 768px, 1 below. Cards span
+  2, 3, 4 or 6 columns (3, 3, 3 or 6 at 6 columns), with 12px gaps; the
+  grid packs densely so a narrow screen leaves no holes.
+- A row is as tall as its tallest card. Charts sit in an absolute layer that
+  fills the rest of the card, at least 150px, so every card in a row ends
+  at the same line with no dead space, and a chart never makes its row
+  taller. Lists and tables scroll inside their card.
+- Cards have a hairline ring and no shadow. Only overlays (menus, toasts,
+  tooltips) have one. A card that fails to draw shows its own error and
+  leaves the rest of the board alone.
 
 ## Motion
 

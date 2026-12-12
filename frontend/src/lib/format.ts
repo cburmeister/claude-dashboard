@@ -1,4 +1,4 @@
-import type { Dashboard, Range } from "./types"
+import type { Dashboard } from "./types"
 
 const DAY = new Intl.DateTimeFormat(undefined, { weekday: "short", day: "numeric", month: "short" })
 const HM = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digit" })
@@ -9,8 +9,6 @@ const TICK_DAY_HOUR = new Intl.DateTimeFormat(undefined, { weekday: "short", hou
 const SPAN_DAYS = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" })
 const SPAN_HOURS = new Intl.DateTimeFormat(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })
 const SPAN_YEAR = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" })
-
-export const RANGE_WORDS: Record<Range, string> = { "24h": "24 hours", "7d": "7 days", "30d": "30 days", "90d": "90 days", "1y": "year" }
 
 export const fmt = {
   int: (n: number | null | undefined) => (n == null ? "–" : Math.round(n).toLocaleString()),

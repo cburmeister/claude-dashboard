@@ -1,6 +1,5 @@
 import { Area, AreaChart, CartesianGrid, LabelList, ReferenceLine, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from "recharts"
-import { ChartContainer } from "@/components/ui/chart"
-import { ChartCard, Empty, Legend, axisTick } from "@/components/charts/kit"
+import { ChartCard, FillChart, Empty, Legend, axisTick } from "@/components/charts/kit"
 import { dayLabel, fmt } from "@/lib/format"
 import type { Dashboard, MergedPr, OpenPr } from "@/lib/types"
 
@@ -41,18 +40,18 @@ export function TimeToMerge({ d }: { d: Dashboard }) {
   }
   return (
     <ChartCard title="Time to merge" table={table}
-      description={<>One dot per merged PR, hours from opened to merged on a log scale. Median <b className="font-semibold text-foreground">{fmt.hours(median)}</b>.</>}>
+      figure={`median ${fmt.hours(median)}`} description="One dot per merged PR, hours open, on a log scale">
       {!pts.length ? <Empty>No merged PRs in this range</Empty> : (
         <>
           <Legend items={[SAYS, OTHER]} />
-          <ChartContainer config={{ claude: SAYS, other: OTHER }} className="aspect-auto h-[240px] w-full">
+          <FillChart config={{ claude: SAYS, other: OTHER }}>
             <ScatterChart margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
               <CartesianGrid vertical={false} />
               <XAxis dataKey="t" type="number" scale="time" domain={[d.start, d.now]} tickLine={false} axisLine={false} tickMargin={8} minTickGap={36}
                 tick={axisTick} tickFormatter={t => dayLabel(Number(t))} />
               <YAxis dataKey="h" type="number" scale="log" domain={[lo, hi]} ticks={ticks} allowDataOverflow width={40} tickLine={false} axisLine={false}
                 tick={axisTick} tickFormatter={v => HOUR_TICKS.find(([x]) => x === Number(v))?.[1] ?? fmt.hours(Number(v))} />
-              <ZAxis range={[64, 64]} />
+              <ZAxis range={[36, 36]} />
               {median != null && median > 0 && (
                 <ReferenceLine y={median} stroke="var(--muted-foreground)" strokeWidth={1.5} strokeDasharray="6 4"
                   label={{ value: `Median ${fmt.hours(median)}`, position: "insideTopLeft", fill: "var(--muted-foreground)", fontSize: 11 }} />
@@ -70,7 +69,7 @@ export function TimeToMerge({ d }: { d: Dashboard }) {
               <Scatter name={OTHER.label} data={other} fill={OTHER.color} stroke="var(--card)" strokeWidth={2} isAnimationActive={false} />
               <Scatter name={SAYS.label} data={said} fill={SAYS.color} stroke="var(--card)" strokeWidth={2} isAnimationActive={false} />
             </ScatterChart>
-          </ChartContainer>
+          </FillChart>
         </>
       )}
     </ChartCard>
@@ -97,9 +96,9 @@ export function Adoption({ d }: { d: Dashboard }) {
   }
   return (
     <ChartCard title="Claude Code share of org PRs" table={table}
-      description={`${d.org.org}: merged PRs whose description says Generated with Claude Code, per week.`}>
+      figure={rows.length > 1 ? fmt.pct(rows[lastFull].share) : undefined} description={`${d.org.org} merged PRs saying Generated with Claude Code, per week`}>
       {!rows.length ? <Empty>No org data yet</Empty> : (
-        <ChartContainer config={{ share: { label: "Share", color: "var(--chart-1)" } }} className="aspect-auto h-[220px] w-full">
+        <FillChart config={{ share: { label: "Share", color: "var(--chart-1)" } }}>
           <AreaChart data={rows} margin={{ top: 22, right: 28, bottom: 0, left: 0 }}>
             <defs>
               <linearGradient id="adoption-wash" x1="0" x2="0" y1="0" y2="1">
@@ -135,7 +134,7 @@ export function Adoption({ d }: { d: Dashboard }) {
               }} />
             </Area>
           </AreaChart>
-        </ChartContainer>
+        </FillChart>
       )}
     </ChartCard>
   )

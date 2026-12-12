@@ -27,10 +27,11 @@ def timeline(conn, q, a, b, now):
         SELECT m.session_id, min(m.ts) first, max(m.ts) last, sum(m.cost) cost, sum(m.output) output,
                max(m.context) context, group_concat(DISTINCT m.model) models,
                s.title, s.project, s.branch, s.entrypoint, s.lines_added, s.lines_removed, acc.n seat,
-               (SELECT count(*) FROM events e WHERE e.session_id = m.session_id AND e.kind = 'compaction') compactions
+               (SELECT count(*) FROM events e WHERE e.session_id = m.session_id AND e.kind = 'compaction') compactions,
+               (SELECT sum(duration_ms) FROM turns u WHERE u.session_id = m.session_id AND u.ts >= ? AND u.ts < ?) busy
         FROM messages m LEFT JOIN sessions s USING (session_id) LEFT JOIN accounts acc ON acc.uuid = s.account
         WHERE m.ts >= ? AND m.ts < ? AND m.sidechain = 0{sf}
-        GROUP BY m.session_id ORDER BY cost DESC LIMIT ?""", [a, b] + sa + [TIMELINE_MAX_SESSIONS]).fetchall()
+        GROUP BY m.session_id ORDER BY cost DESC LIMIT ?""", [a, b, a, b] + sa + [TIMELINE_MAX_SESSIONS]).fetchall()
     sessions = {r["session_id"]: dict(r) for r in rows}
     if not sessions:
         return {"slot": slot, "sessions": [], "live": []}

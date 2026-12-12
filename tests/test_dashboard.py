@@ -164,6 +164,7 @@ class EndToEndTest(unittest.TestCase):
                 (s,) = deep["timeline"]["sessions"]
                 self.assertEqual((s["session_id"], s["live"], deep["timeline"]["live"]), ("s1", True, ["s1"]))
                 self.assertTrue(s["spans"] and all(a < b for a, b in s["spans"]))
+                self.assertAlmostEqual((s["busy"] or 0) / 3_600_000, k["busy_hours"])
                 self.assertAlmostEqual(sum(deep["calendar"]["cost"]), k["cost"], delta=0.01)
                 self.assertEqual(sum(deep["calendar"]["prompts"]), 1)
                 self.assertEqual(datetime.fromtimestamp(deep["calendar"]["days"][0] / 1000).weekday(), 0)

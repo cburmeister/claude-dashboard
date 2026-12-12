@@ -1,16 +1,12 @@
 import { useState } from "react"
 import { Area, AreaChart, CartesianGrid, ReferenceLine, Tooltip, XAxis, YAxis } from "recharts"
 import { cn } from "@/lib/utils"
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { ChartContainer } from "@/components/ui/chart"
-import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { ChartCard, DataTable, Empty, Legend, TableToggle, axisTick, seriesTable, useHidden, type Fmt, type SeriesDef } from "@/components/charts/kit"
+import { ChartCard, FillChart, Empty, MenuChoice, axisTick, seriesTable, type Fmt, type SeriesDef } from "@/components/charts/kit"
 import { ChartOptions, CompareKey, TimeChart, useChartOptions } from "@/components/charts/time-chart"
 import { bucketLabel, fmt, tickLabel } from "@/lib/format"
 import type { Dashboard } from "@/lib/types"
-import { segmented } from "@/components/controls"
 
-const MODEL_SLOT: Record<string, number> = { "Opus 5.5": 1, "Fable 5.2": 2, "Fable 5.1": 3, "Haiku 5.5": 5, "Sonnet 5.5": 6, "Opus 5": 7 }
+const MODEL_SLOT: Record<string, number> = { "Opus 5.5": 1, "Fable 5.2": 2, "Haiku 5.5": 3, "Sonnet 5.5": 4, "Opus 5": 5, "Fable 5.1": 7 }
 export const modelColor = (m: string) => (MODEL_SLOT[m] ? `var(--chart-${MODEL_SLOT[m]})` : "var(--chart-other)")
 const modelKey = (m: string) => "m_" + m.replace(/\W/g, "_")
 
@@ -56,20 +52,19 @@ function groupSeries(d: Dashboard, group: Group, metric: Metric): SeriesDef[] {
 }
 
 /**
- * Spend over time, grouped by model, seat, or project. The header lists each group's total;
+ * Spend over time, grouped by model, seat, or project. Each group's total is a chip above the chart;
  * selecting one puts it on the baseline in its color with the others folded into one gray stack.
  */
 export function Spend({ d }: { d: Dashboard }) {
   const [metric, setMetric] = useState<Metric>("cost")
   const [group, setGroup] = useState<Group>("model")
   const [focus, setFocus] = useState<string | null>(null)
-  const [asTable, setAsTable] = useState(false)
   const [opts, setOpts] = useChartOptions("spend", { view: "bars", compare: false })
-  const { hidden, toggle } = useHidden()
   const all = groupSeries(d, group, metric)
   const focused = all.find(s => s.key === focus)
+  const groupName = GROUPS.find(g => g.value === group)?.plural ?? ""
   const series: SeriesDef[] = focused
-    ? [focused, { key: "rest", label: `Other ${GROUPS.find(g => g.value === group)?.plural}`, color: "var(--chart-other)",
+    ? [focused, { key: "rest", label: `Other ${groupName}`, color: "var(--chart-other)",
         values: d.x.map((_, i) => all.reduce((s, x) => s + (x.key === focused.key ? 0 : x.values[i] ?? 0), 0)) }]
     : all
   const m = METRICS[metric]
@@ -77,62 +72,32 @@ export function Spend({ d }: { d: Dashboard }) {
   const grand = all.reduce((t, x) => t + sum(x.values), 0)
   const compare = metric === "cost" ? d.previous_series?.cost : d.previous_series?.output
   const comparing = opts.compare && opts.view !== "share" && !!compare
-  const groupName = GROUPS.find(g => g.value === group)?.plural ?? ""
+  const chips = [{ key: null, label: "All", color: null, total: grand }, ...all.map(s => ({ key: s.key, label: s.label, color: s.color, total: sum(s.values) }))]
   return (
-    <Card className="min-w-0 gap-0 overflow-hidden py-0">
-      <CardHeader className="flex flex-wrap items-start justify-between gap-3 border-b py-4">
-        <div className="grid gap-1">
-          <CardTitle className="text-sm font-semibold">{metric === "cost" ? "Spend" : "Output tokens"} by {GROUPS.find(g => g.value === group)?.label.toLowerCase()}</CardTitle>
-          <CardDescription className="text-[13px]">
-            {metric === "cost" ? "What these tokens would cost at API list prices." : "Output tokens, thinking included."} Select a total to set it against the rest.
-          </CardDescription>
-        </div>
-        <div className="flex flex-wrap items-center gap-1.5">
-          <ToggleGroup size="sm" spacing={0.5} value={[group]} onValueChange={v => { if (v[0]) { setGroup(v[0] as Group); setFocus(null) } }}
-            aria-label="Group by" className={segmented.group}>
-            {GROUPS.map(g => <ToggleGroupItem key={g.value} value={g.value} className={segmented.item}>{g.label}</ToggleGroupItem>)}
-          </ToggleGroup>
-          <ToggleGroup size="sm" spacing={0.5} value={[metric]} onValueChange={v => v[0] && setMetric(v[0] as Metric)} aria-label="Measure" className={segmented.group}>
-            <ToggleGroupItem value="cost" className={segmented.item}>Cost</ToggleGroupItem>
-            <ToggleGroupItem value="output" className={segmented.item}>Output</ToggleGroupItem>
-          </ToggleGroup>
-          {!asTable && <ChartOptions opts={opts} set={setOpts} compare={!!compare} />}
-          <TableToggle on={asTable} onChange={setAsTable} />
-        </div>
-      </CardHeader>
-      <div className="scroll-fade-x flex overflow-x-auto border-b" role="group" aria-label={`Focus one of the ${groupName}`}>
-        {[{ key: null, label: `All ${groupName}`, color: null, total: grand }, ...all.map(s => ({ key: s.key, label: s.label, color: s.color, total: sum(s.values) }))].map(t => {
-          const active = focus === t.key
-          return (
-            <button key={t.key ?? "all"} type="button" aria-pressed={active} onClick={() => setFocus(t.key)} title={t.label}
-              className={cn("relative flex max-w-56 min-w-32 shrink-0 cursor-pointer flex-col gap-0.5 border-r px-4 py-3 text-left transition-colors last:border-r-0 hover:bg-control-hover",
-                active && "bg-muted/70")}>
-              <span className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground">
-                {t.color && <i className="size-2.5 shrink-0 rounded-[3px]" style={{ background: t.color }} />}
-                <span className="truncate">{t.label}</span>
-              </span>
-              <span className="text-xl leading-tight font-semibold tracking-tight">{m.total(t.total)}</span>
-              {active && <span className="absolute inset-x-0 bottom-0 h-0.5 bg-foreground" aria-hidden />}
-            </button>
-          )
-        })}
+    <ChartCard title={`${metric === "cost" ? "Spend" : "Output tokens"} by ${GROUPS.find(g => g.value === group)?.label.toLowerCase()}`}
+      description={metric === "cost" ? "What these tokens would cost at API list prices" : "Output tokens, thinking included"}
+      table={seriesTable(d, all, m.fmt)}
+      menu={<>
+        <MenuChoice label="Group by" value={group} options={GROUPS} onChange={g => { setGroup(g); setFocus(null) }} />
+        <MenuChoice label="Measure" value={metric} options={[{ value: "cost", label: "Cost" }, { value: "output", label: "Output tokens" }]} onChange={setMetric} />
+        <ChartOptions opts={opts} set={setOpts} compare={!!compare} />
+      </>}>
+      <div className="-mx-1.5 mb-1 flex flex-wrap gap-0.5" role="group" aria-label={`Set one of the ${groupName} against the rest`}>
+        {chips.map(c => (
+          <button key={c.key ?? "all"} type="button" aria-pressed={focus === c.key} onClick={() => setFocus(c.key)} title={c.label}
+            className={cn("inline-flex h-6 max-w-48 items-center gap-1.5 rounded-md px-1.5 text-xs text-muted-foreground transition-colors hover:bg-accent hover:text-foreground",
+              focus === c.key && "bg-muted text-foreground")}>
+            {c.color && <i className="size-2.5 shrink-0 rounded-[3px]" style={{ background: c.color }} />}
+            <span className="truncate">{c.label}</span>
+            <b className="numeric font-semibold text-foreground">{m.total(c.total)}</b>
+          </button>
+        ))}
+        {comparing && <CompareKey />}
       </div>
-      <CardContent className="py-4">
-        {asTable ? (() => {
-          const t = seriesTable(d, all, m.fmt)
-          return <DataTable columns={t.columns} rows={t.rows} rowKey={t.rowKey} maxHeight={360} />
-        })() : (
-          <>
-            <Legend items={series} hidden={focused ? undefined : hidden} onToggle={focused ? undefined : toggle} extra={comparing ? <CompareKey /> : null} />
-            <TimeChart d={d} series={series} fmt={m.fmt} view={opts.view} height={260} hidden={focused ? undefined : hidden}
-              compare={comparing ? compare : null} />
-          </>
-        )}
-      </CardContent>
-    </Card>
+      <TimeChart d={d} series={series} fmt={m.fmt} view={opts.view} compare={comparing ? compare : null} />
+    </ChartCard>
   )
 }
-
 
 type CacheRow = { t: number; hit: number | null; read: number; write: number; fresh: number }
 const HIT_FLOOR_STEP = 0.05
@@ -158,10 +123,10 @@ export function CacheTrend({ d }: { d: Dashboard }) {
   }
   return (
     <ChartCard title="Cache hit rate" table={table}
-      description={<>The share of prompt tokens read from cache, per period. The dashed line is the whole range, <b className="font-semibold text-foreground">{fmt.pct(overall, 1)}</b>.</>}>
+      figure={fmt.pct(overall, 1)} description="Share of prompt tokens read from cache; dashed, the whole range">
       {!hits.length ? <Empty>No prompt tokens in this range yet</Empty> : (
-        <ChartContainer config={{ hit: { label: "Hit rate", color: "var(--chart-1)" } }} className="aspect-auto h-[220px] w-full">
-          <AreaChart data={rows} syncId="time" margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
+        <FillChart config={{ hit: { label: "Hit rate", color: "var(--chart-1)" } }}>
+          <AreaChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
             <defs>
               <linearGradient id="cache-wash" x1="0" x2="0" y1="0" y2="1">
                 <stop offset="0%" stopColor="var(--chart-1)" stopOpacity={0.24} />
@@ -193,7 +158,7 @@ export function CacheTrend({ d }: { d: Dashboard }) {
             <Area dataKey="hit" type="monotone" stroke="var(--chart-1)" strokeWidth={2} fill="url(#cache-wash)" connectNulls isAnimationActive={false}
               dot={false} activeDot={{ r: 4, fill: "var(--chart-1)", strokeWidth: 2, stroke: "var(--card)" }} />
           </AreaChart>
-        </ChartContainer>
+        </FillChart>
       )}
     </ChartCard>
   )

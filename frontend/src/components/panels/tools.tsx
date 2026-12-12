@@ -13,15 +13,15 @@ export function FailingTools({ d }: { d: Dashboard }) {
     .slice(0, 8)
   const max = Math.max(...rows.map(r => r.rate), 0.01)
   return (
-    <ChartCard className="md:col-span-2" title="Failing tools"
-      description={`Share of calls that failed, for tools and MCP servers with ${MIN_CALLS} or more calls. ${fmt.pct(d.kpis.tool_error_rate, 1)} of all calls failed.`}>
+    <ChartCard title="Failing tools" figure={`${fmt.pct(d.kpis.tool_error_rate, 1)} of all calls`}
+      description={`Share of calls that failed, tools and MCP servers with ${MIN_CALLS}+ calls`}>
       {!rows.length ? <Empty>No failures in this range</Empty> : (
-        <ul className="grid grid-cols-[minmax(0,1fr)_minmax(60px,32%)_auto] items-center gap-x-3 text-xs">
+        <ul className="grid max-h-48 grid-cols-[minmax(0,1fr)_minmax(40px,30%)_auto] content-start items-center gap-x-2.5 overflow-y-auto pr-1 text-xs">
           {rows.map(r => (
             <li key={r.label} className="contents">
-              <span className="truncate py-1.5" title={r.label}>{r.label} <span className="text-muted-foreground">{fmt.int(r.n)}</span></span>
-              <span className="py-1.5"><span className="block h-1.5 overflow-hidden rounded-full bg-track"><b className="block h-full rounded-full bg-critical" style={{ width: `${(100 * r.rate) / max}%` }} /></span></span>
-              <span className="py-1.5 text-right font-semibold whitespace-nowrap text-critical" title={`${fmt.int(r.errors)} of ${fmt.int(r.n)} calls failed`}>{fmt.pct(r.rate, 1)}</span>
+              <span className="truncate py-[3px]" title={r.label}>{r.label} <span className="text-muted-foreground">{fmt.int(r.n)}</span></span>
+              <span className="py-[3px]"><span className="block h-1.5 overflow-hidden rounded-full bg-track"><b className="block h-full rounded-full bg-critical" style={{ width: `${(100 * r.rate) / max}%` }} /></span></span>
+              <span className="py-[3px] text-right font-semibold whitespace-nowrap text-critical" title={`${fmt.int(r.errors)} of ${fmt.int(r.n)} calls failed`}>{fmt.pct(r.rate, 1)}</span>
             </li>
           ))}
         </ul>

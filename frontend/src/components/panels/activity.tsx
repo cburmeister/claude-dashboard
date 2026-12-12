@@ -25,12 +25,12 @@ export function PromptClock({ m }: { m: number[][] }) {
     ? `${DAYS[hover.di]} ${two(hover.hr)}:00–${two(hover.hr + 1)}:00 · ${fmt.int(m[hover.di][hover.hr])} prompts`
     : peak.v ? `Busiest hour: ${DAYS[peak.di]} ${two(peak.hr)}:00, ${fmt.int(peak.v)} prompts` : "No prompts in this range"
   return (
-    <ChartCard title="When you prompt" description="Prompts by weekday and hour, local time. Margins are totals.">
-      <div className="grid grid-cols-[32px_repeat(24,minmax(0,1fr))_minmax(48px,10%)] gap-[3px] text-[11px] text-muted-foreground numeric"
+    <ChartCard title="When you prompt" description="Prompts by weekday and hour, local time; margins are totals">
+      <div className="grid grid-cols-[28px_repeat(24,minmax(0,1fr))_minmax(40px,12%)] gap-[2px] text-[11px] text-muted-foreground numeric"
         role="img" aria-label={readout} onPointerLeave={() => setHover(null)}>
         <span />
         {colTotals.map((v, hr) => (
-          <span key={hr} className="flex h-8 items-end justify-center" title={`${two(hr)}:00, ${fmt.int(v)} prompts`}>
+          <span key={hr} className="flex h-6 items-end justify-center" title={`${two(hr)}:00, ${fmt.int(v)} prompts`}>
             <b className="w-full max-w-3 rounded-t-[3px] bg-chart-1" style={{ height: `${(100 * v) / colMax}%` }} />
           </span>
         ))}
@@ -40,7 +40,7 @@ export function PromptClock({ m }: { m: number[][] }) {
             <span className="self-center">{DAYS[di]}</span>
             {row.map((v, hr) => (
               <span key={hr} onPointerEnter={() => setHover({ di, hr })}
-                className={cn("aspect-[1.6] min-h-2 rounded-[3px] transition-[outline-color]", hover?.di === di && hover.hr === hr && "outline-2 -outline-offset-1 outline-foreground")}
+                className={cn("h-3.5 rounded-[2px] transition-[outline-color]", hover?.di === di && hover.hr === hr && "outline-2 -outline-offset-1 outline-foreground")}
                 style={{ background: step(v) ? `var(--seq-${step(v)})` : "var(--track)" }} />
             ))}
             <span className="ml-1 flex items-center gap-1.5 self-center">
@@ -53,11 +53,11 @@ export function PromptClock({ m }: { m: number[][] }) {
         {Array.from({ length: 24 }, (_, hr) => <span key={hr} className="text-center">{hr % 6 === 0 ? two(hr) : ""}</span>)}
         <span />
       </div>
-      <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+      <div className="mt-auto flex flex-wrap items-center justify-between gap-2 pt-2 text-xs text-muted-foreground">
         <span className="numeric font-medium text-foreground" aria-live="polite">{readout}</span>
         <span className="flex items-center gap-1" aria-hidden>
           Fewer
-          {Array.from({ length: STEPS }, (_, i) => <i key={i} className="h-2 w-3.5 rounded-[2px]" style={{ background: `var(--seq-${i + 1})` }} />)}
+          {Array.from({ length: STEPS }, (_, i) => <i key={i} className="h-2 w-2.5 rounded-[2px]" style={{ background: `var(--seq-${i + 1})` }} />)}
           More
         </span>
       </div>

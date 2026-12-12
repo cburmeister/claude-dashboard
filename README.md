@@ -16,28 +16,26 @@ Or `make run` to serve in the foreground.
 
 ## What it shows
 
-Every panel follows one filter row: time range (24h, 7d, 30d, 90d, 1y), bucket
-size where the range offers a choice (hourly or daily for 7d, daily or weekly
-for 30d and 90d), seat (account), and project; the project picker filters as
-you type. Tabs across the top jump between sections and mark the one in view.
-The top bar also switches the theme (system, light or dark); the browser
-remembers it. Each section opens with one sentence worked out from the data.
+The page is one board of cards that fills the window, in Catppuccin (Latte in
+light, Mocha in dark). One filter row drives every card: time range (24h, 7d,
+30d, 90d, 1y), bucket size where the range offers a choice, seat (account), and
+project; the project picker filters as you type. The top bar also switches the
+theme (system, light or dark); the browser remembers it.
 
-| Section | Panels |
-|---|---|
-| Now | Sessions running now; per seat, a burn-up for each limit (use so far, the pace to the reset, and when it runs out if that comes first) and extra usage this month |
-| This period | Spend, PRs merged, lines changed, spend per merged PR, agent minutes per prompt and cache hit rate, each against the period before; spend by model, seat or project |
-| Sessions | Every session on a clock, one band per project, colored by model or seat; how many ran at once; the session list. Select a session to copy `claude --resume <id>` |
-| Rhythm | A weekday-by-hour prompt heatmap; prompts and slash commands; agent minutes and tool calls per prompt; interactive against headless sessions; subagents |
-| Where it goes | Projects by cost, agent time and output; the model and seat split |
-| Shipping | Two years of merged PRs per week (with and without the Claude Code line) and reviews given; time to merge per PR; the Claude Code share of the org's merged PRs; open and merged PRs; artifact publishes |
-| Health | Failing tools and MCP servers; the cache hit rate; context pressure and compactions; API errors; top tools, shell commands, skills, MCP servers |
-| History | Spend and prompts per day for the last year, as calendars |
+The board, top to bottom: six figures against the period before; what is
+running now and, per seat, a burn-up for each limit with when it runs out;
+spend by model, seat or project; the costliest sessions, ranked, with agent time
+and when each last ran (select a row to copy `claude --resume <id>`); sessions at once, the prompt heatmap,
+prompts, agent minutes and tool calls per prompt; the cache hit rate, the spend
+split and projects; two years of merged PRs with reviews, time to merge, and the
+org's Claude Code share; failing tools, context pressure, how sessions start,
+API errors; open and merged PRs, artifact publishes, the session list, top tools
+and MCP servers; a year of spend and prompts as calendars; shell commands,
+skills and artifacts.
 
-Every time chart can be drawn as stacked bars, lines, stacked area, or each
-series' share of the total, and can overlay the previous period's total as a
-dashed line; the choice is kept per chart in the browser. Charts have a
-table view.
+Each card's ⋯ menu holds its options: how to draw a time chart (stacked bars,
+lines, stacked area, or share of the total), whether to overlay the previous
+period, and a table view. The choice is kept per chart in the browser.
 
 ## Where the data comes from
 
@@ -116,7 +114,8 @@ claude_dashboard/
   seats.py         quota cache readings
   github.py        PRs, reviews, org adoption
   api.py           the queries behind /api/dashboard
-  views.py         the session timeline, calendars, two-year PR weeks, trouble
+  views.py         sessions with their active stretches and agent time, calendars,
+                   two-year PR weeks, trouble
   server.py        HTTP server and the background collector
   config.py        settings and the price table
 frontend/          the page: React, shadcn/ui, Recharts, Tailwind; see DESIGN.md
