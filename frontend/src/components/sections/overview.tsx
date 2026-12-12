@@ -1,4 +1,3 @@
-import { Card } from "@/components/ui/card"
 import { StatTile, type Delta } from "@/components/charts/stat"
 import { fmt, RANGE_WORDS } from "@/lib/format"
 import type { Dashboard, Kpis } from "@/lib/types"
@@ -60,26 +59,23 @@ function delta(t: Tile, cur: number | null, prev: number | null, words: string):
   return cur > 0 ? { dir: "new", text: "new", title } : null
 }
 
+/** Twelve figures in one strip, six to a row, divided by hairlines. */
 export function Overview({ d }: { d: Dashboard | null }) {
   const words = d ? RANGE_WORDS[d.range] : ""
+  const tiles = GROUPS.flatMap(g => g.tiles)
   return (
-    <div className="grid gap-4 min-[1360px]:grid-cols-3">
-      {GROUPS.map(g => (
-        <Card key={g.title} className="@container gap-0 overflow-hidden py-0">
-          <h3 className="px-4 py-3 text-[13px] font-semibold">{g.title}</h3>
-          <div className="grid flex-1 auto-rows-fr grid-cols-2 gap-px border-t bg-border @[640px]:grid-cols-4">
-            {g.tiles.map(t => {
-              const cur = d ? (d.kpis[t.key] as number | null) : null
-              return (
-                <StatTile key={t.key} label={t.label} value={d ? t.f(cur) : null}
-                  delta={d ? delta(t, cur, d.previous[t.key] as number | null, words) : null}
-                  sub={d && t.sub ? t.sub(d.kpis) : undefined}
-                  spark={d ? t.spark(d) : []} zero={!t.points} />
-              )
-            })}
-          </div>
-        </Card>
-      ))}
+    <div className="@container overflow-hidden rounded-lg border bg-border">
+      <div className="grid grid-cols-2 gap-px @[720px]:grid-cols-3 @[1100px]:grid-cols-6">
+        {tiles.map(t => {
+          const cur = d ? (d.kpis[t.key] as number | null) : null
+          return (
+            <StatTile key={t.key} label={t.label} value={d ? t.f(cur) : null}
+              delta={d ? delta(t, cur, d.previous[t.key] as number | null, words) : null}
+              sub={d && t.sub ? t.sub(d.kpis) : undefined}
+              spark={d ? t.spark(d) : []} zero={!t.points} />
+          )
+        })}
+      </div>
     </div>
   )
 }

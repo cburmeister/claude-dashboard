@@ -20,18 +20,17 @@ Every panel follows one filter row: time range (24h, 7d, 30d, 90d, 1y), bucket
 size where the range offers a choice (hourly or daily for 7d, daily or weekly
 for 30d and 90d), seat (account), and project; the project picker filters as
 you type. Each tile
-compares with the period before. A sidebar on the left (it collapses, and on
-a phone it slides out) jumps between sections and marks the one in view. The
-top bar also switches the theme (system, light or dark); the browser
-remembers it.
+compares with the period before. Tabs across the top jump between sections
+and mark the one in view. The top bar also switches the theme (system, light
+or dark); the browser remembers it.
 
 | Section | Panels |
 |---|---|
-| Overview | Three groups of tiles. Spend: API-equivalent cost, tokens, output tokens, cache hit rate. Work: sessions, prompts, agent working time, tool calls and failures. Shipping: PRs merged, median time to merge, reviews given, artifact publishes |
+| Overview | A strip with every plan limit, the share of its window gone, and a forecast; then twelve figures in one panel: API-equivalent cost, tokens, output tokens, cache hit rate, sessions, prompts, agent working time, tool calls and failures, PRs merged, median time to merge, reviews given, artifact publishes |
 | Seats | Per account: each limit with a dashed mark for how much of its window has gone and a forecast at this pace (use at reset, or when the limit runs out first); extra usage spent; the history of each limit and of extra usage |
 | Tokens and cost | Spend pace: running cost by day against the same days one range earlier; spend by model, as cost or output tokens, with each model's total (select one to set it against the rest); a model table; the cache hit rate per period against the whole range |
 | Activity | Active sessions, prompts and slash commands, and agent working time in one chart; projects; a weekday-by-hour prompt heatmap with row and column totals; recent sessions (select a session to copy `claude --resume <id>`) |
-| Tools | Tool calls (main thread and subagents), top tools with the failed share of each, shell commands, skills, MCP servers with failures, subagent types |
+| Tools | Tool calls (main thread and subagents), failing tools and MCP servers by failure rate, top tools with the failed share of each, shell commands, skills, MCP servers with failures, subagent types |
 | Pull requests | PRs merged (with and without the Claude Code line), time to merge (one dot per PR, log scale, a median line), the Claude Code share of the org's merged PRs per week, the spread of merge times, reviews given, my open PRs, PRs merged in the range |
 | Artifacts | Publishes over time (new and updated), the artifacts with their sessions |
 

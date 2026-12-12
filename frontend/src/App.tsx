@@ -1,11 +1,9 @@
-import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar"
 import { Skeleton } from "@/components/ui/skeleton"
 import { Toaster } from "@/components/ui/sonner"
-import { TooltipProvider } from "@/components/ui/tooltip"
-import { AppSidebar, Footer, Section, Topbar } from "@/components/shell"
+import { Footer, Section, TopBar } from "@/components/shell"
 import { Overview } from "@/components/sections/overview"
 import { Insights } from "@/components/sections/insights"
-import { Seats } from "@/components/sections/seats"
+import { QuotaTicker, Seats } from "@/components/sections/seats"
 import { Tokens } from "@/components/sections/tokens"
 import { Activity } from "@/components/sections/activity"
 import { Tools } from "@/components/sections/tools"
@@ -41,30 +39,26 @@ function Body({ d }: { d: Dashboard }) {
 export function App() {
   const { data, filters, setFilter, fetchedAt, failing, loading, mode, setRefreshMode, refresh, refreshing } = useDashboard()
   return (
-    <TooltipProvider>
-      <SidebarProvider>
-        <a href="#main" className="fixed top-3 left-3 z-50 -translate-y-24 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground focus:translate-y-0">
-          Skip to the dashboard
-        </a>
-        <AppSidebar ready={data != null} />
-        <SidebarInset className="min-w-0">
-          <Topbar d={data} filters={filters} setFilter={setFilter} fetchedAt={fetchedAt} failing={failing}
-            mode={mode} setRefreshMode={setRefreshMode} refresh={refresh} refreshing={refreshing} />
-          <main id="main" tabIndex={-1} aria-busy={loading}
-            className="mx-auto w-full max-w-[1640px] px-4 pt-6 pb-10 outline-none transition-opacity duration-200 data-[busy=true]:opacity-75 md:px-8"
-            data-busy={loading && !!data}>
-            <Section id="overview" title="Overview" note={data ? `Change is against the previous ${RANGE_WORDS[data.range]}.` : undefined}>
-              <div className="grid gap-4">
-                {data && <Insights d={data} now={fetchedAt || data.now} />}
-                <Overview d={data} />
-              </div>
-            </Section>
-            {data ? <Body d={data} /> : <div className="mt-10"><Loading /></div>}
-          </main>
-          {data && <Footer d={data} />}
-        </SidebarInset>
-        <Toaster position="bottom-center" />
-      </SidebarProvider>
-    </TooltipProvider>
+    <>
+      <a href="#main" className="fixed top-3 left-3 z-50 -translate-y-24 rounded-md bg-primary px-3 py-2 text-sm font-medium text-primary-foreground focus:translate-y-0">
+        Skip to the dashboard
+      </a>
+      <TopBar d={data} ready={data != null} filters={filters} setFilter={setFilter} fetchedAt={fetchedAt} failing={failing}
+        mode={mode} setRefreshMode={setRefreshMode} refresh={refresh} refreshing={refreshing} />
+      <main id="main" tabIndex={-1} aria-busy={loading}
+        className="mx-auto w-full max-w-[1920px] px-4 pt-4 pb-10 outline-none transition-opacity duration-200 data-[busy=true]:opacity-75 md:px-5"
+        data-busy={loading && !!data}>
+        <Section id="overview" title="Overview" note={data ? `Change is against the previous ${RANGE_WORDS[data.range]}.` : undefined}>
+          <div className="grid gap-3">
+            {data && <QuotaTicker d={data} />}
+            <Overview d={data} />
+            {data && <Insights d={data} now={fetchedAt || data.now} />}
+          </div>
+        </Section>
+        {data ? <Body d={data} /> : <div className="mt-8"><Loading /></div>}
+      </main>
+      {data && <Footer d={data} />}
+      <Toaster position="bottom-center" />
+    </>
   )
 }

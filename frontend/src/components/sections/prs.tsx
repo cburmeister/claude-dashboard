@@ -165,7 +165,7 @@ export function PullRequests({ d }: { d: Dashboard }) {
         <DataTable rows={d.tables.open_prs} rowKey={r => r.url} sortKey="created"
           columns={[
             { key: "title", label: "PR", className: "max-w-80 truncate", sortValue: r => prName(r), render: r => <PrLink r={r} /> },
-            { key: "draft", label: "State", sortValue: r => r.draft, render: r => <Badge variant="secondary" className="font-medium">{r.draft ? "draft" : "ready"}</Badge> },
+            { key: "draft", label: "State", sortValue: r => r.draft, render: r => <Badge variant="secondary" className="text-xs font-medium">{r.draft ? "draft" : "ready"}</Badge> },
             { key: "created", label: "Age", num: true, sortValue: r => -r.created, render: r => fmt.dur(Date.now() - r.created) },
             { key: "reviews", label: "Reviews", num: true, sortValue: r => r.reviews, render: r => fmt.int(r.reviews) },
             { key: "size", label: "+/−", num: true, sortValue: r => r.additions + r.deletions, render: r => `+${fmt.compact(r.additions)} −${fmt.compact(r.deletions)}` },

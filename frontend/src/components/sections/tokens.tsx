@@ -11,7 +11,7 @@ import type { Dashboard } from "@/lib/types"
 import { DeltaBadge } from "@/components/charts/stat"
 import { segmented } from "@/components/controls"
 
-const MODEL_SLOT: Record<string, number> = { "Opus 5.5": 1, "Fable 5.2": 2, "Fable 5.1": 3, "Haiku 5.5": 4, "Sonnet 5.5": 5, "Opus 5": 6 }
+const MODEL_SLOT: Record<string, number> = { "Opus 5.5": 1, "Fable 5.2": 2, "Fable 5.1": 3, "Haiku 5.5": 5, "Sonnet 5.5": 6, "Opus 5": 7 }
 export const modelColor = (m: string) => (MODEL_SLOT[m] ? `var(--chart-${MODEL_SLOT[m]})` : "var(--chart-other)")
 const modelKey = (m: string) => "m_" + m.replace(/\W/g, "_")
 
@@ -83,8 +83,8 @@ function Spend({ d }: { d: Dashboard }) {
     <Card className="min-w-0 gap-0 overflow-hidden py-0">
       <CardHeader className="flex flex-wrap items-start justify-between gap-3 border-b py-4">
         <div className="grid gap-1">
-          <CardTitle className="text-[15px]">{metric === "cost" ? "Spend" : "Output tokens"} by {GROUPS.find(g => g.value === group)?.label.toLowerCase()}</CardTitle>
-          <CardDescription className="text-[13px]">
+          <CardTitle className="text-[13px] font-semibold">{metric === "cost" ? "Spend" : "Output tokens"} by {GROUPS.find(g => g.value === group)?.label.toLowerCase()}</CardTitle>
+          <CardDescription className="text-xs">
             {metric === "cost" ? "What these tokens would cost at API list prices." : "Output tokens, thinking included."} Select a total to set it against the rest.
           </CardDescription>
         </div>
@@ -167,8 +167,8 @@ function SpendPace({ d }: { d: Dashboard }) {
     <Card className="min-w-0 gap-0 overflow-hidden py-0 lg:col-span-2">
       <CardHeader className="flex flex-wrap items-start justify-between gap-3 py-4">
         <div className="grid gap-1">
-          <CardTitle className="text-[15px]">Spend pace</CardTitle>
-          <CardDescription className="text-[13px]">Running API-equivalent cost by day, against the same days one range earlier.</CardDescription>
+          <CardTitle className="text-[13px] font-semibold">Spend pace</CardTitle>
+          <CardDescription className="text-xs">Running API-equivalent cost by day, against the same days one range earlier.</CardDescription>
         </div>
         <TableToggle on={asTable} onChange={setAsTable} />
       </CardHeader>

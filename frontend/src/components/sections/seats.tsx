@@ -114,8 +114,8 @@ function SeatCard({ seat, now }: { seat: Seat; now: number }) {
   return (
     <Card className="gap-4">
       <CardHeader>
-        <CardTitle className="text-[15px]">{seatName(seat.n)}</CardTitle>
-        <CardDescription className="text-[13px] break-all">{[seat.email, seat.role].filter(Boolean).join(" · ")}</CardDescription>
+        <CardTitle className="text-[13px] font-semibold">{seatName(seat.n)}</CardTitle>
+        <CardDescription className="text-xs break-all">{[seat.email, seat.role].filter(Boolean).join(" · ")}</CardDescription>
         <CardAction className="text-xs text-muted-foreground">{seat.updated ? `Read ${fmt.ago(seat.updated)}` : "No reading yet"}</CardAction>
       </CardHeader>
       <CardContent className="grid gap-5">
@@ -210,6 +210,55 @@ export function Seats({ d }: { d: Dashboard }) {
           <QuotaHistory lines={extraLines} fmt={(v, full) => (full ? fmt.usd2(v) : fmt.usd(v))} xMin={d.start} now={d.now} />
         </ChartCard>
       </div>
+    </div>
+  )
+}
+
+/** Every limit on one strip: use, the share of the window gone, and the forecast. The top of the page, because a limit is the one thing that stops work. */
+export function QuotaTicker({ d }: { d: Dashboard }) {
+  const now = useNow(30_000)
+  const cells = d.seats.current.flatMap(s => s.limits.map(l => ({ s, l })))
+  const extra = d.seats.current.filter(s => s.extra)
+  if (!cells.length) return null
+  const extraUsed = extra.reduce((t, s) => t + (s.extra?.used ?? 0), 0)
+  const cap = extra.find(s => s.extra?.limit)
+  return (
+    <div className="@container overflow-hidden rounded-lg border bg-card">
+      <ul className="grid grid-cols-2 @[720px]:grid-cols-4 @[1200px]:grid-flow-col @[1200px]:auto-cols-fr @[1200px]:grid-cols-none *:shadow-[1px_0_0_var(--border),0_1px_0_var(--border)]" aria-label="Plan limits">
+        {cells.map(({ s, l }) => {
+          const st = status(l.percent)
+          const p = pace(l, now)
+          const limit = l.kind === "5h" ? "5-hour" : l.kind === "7d" ? "weekly" : `${l.kind} weekly`
+          const runsOut = p?.runsOutIn != null && l.resets_at != null && p.runsOutIn < l.resets_at - now
+          const note = l.percent >= 100 ? "used up" : runsOut ? `runs out in ${fmt.dur(p.runsOutIn)}` : p?.projected != null ? `${fmt.pct100(p.projected)} at reset` : l.resets_at ? `resets in ${fmt.dur(l.resets_at - now)}` : ""
+          return (
+            <li key={`${s.n}-${l.kind}`} className="bg-card px-3.5 py-2.5">
+              <div className="truncate text-xs text-muted-foreground">Seat {s.n} · {limit}</div>
+              <div className="mt-0.5 flex items-baseline justify-between gap-2">
+                <b className="text-lg font-bold">{fmt.pct100(l.percent)}</b>
+                <span className={cn("truncate text-xs font-semibold", runsOut || l.percent >= 100 ? "text-critical" : "text-muted-foreground")}>{note}</span>
+              </div>
+              <div className="relative mt-1.5 h-1.5 rounded-full bg-track" role="meter" aria-valuenow={Math.round(Math.min(100, l.percent))} aria-valuemin={0} aria-valuemax={100}
+                aria-label={`Seat ${s.n} ${limit}: ${fmt.pct100(l.percent)} used, ${note}`}>
+                <div className="absolute inset-y-0 left-0 rounded-full" style={{ width: `${Math.min(100, l.percent)}%`, background: `var(--${st.tone})` }} />
+                {p && <div className="absolute -inset-y-1 w-0 border-l-[1.5px] border-foreground/70" style={{ left: `${p.frac * 100}%` }} title={`${fmt.pct(p.frac)} of the window has gone`} />}
+              </div>
+            </li>
+          )
+        })}
+        {extra.length > 0 && (
+          <li className="bg-card px-3.5 py-2.5">
+            <div className="truncate text-xs text-muted-foreground">Extra usage this month</div>
+            <div className="mt-0.5 flex items-baseline justify-between gap-2">
+              <b className="text-lg font-bold">{fmt.usd2(extraUsed)}</b>
+              <span className="truncate text-xs text-muted-foreground">{cap?.extra?.limit ? `seat ${cap.n} cap ${fmt.usd(cap.extra.limit)}` : "no cap"}</span>
+            </div>
+            <div className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-track">
+              {cap?.extra?.limit ? <div className="h-full rounded-full bg-chart-1" style={{ width: `${Math.min(100, (100 * (cap.extra.used)) / cap.extra.limit)}%` }} /> : null}
+            </div>
+          </li>
+        )}
+      </ul>
     </div>
   )
 }

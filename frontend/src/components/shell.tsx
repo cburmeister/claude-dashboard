@@ -1,14 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react"
-import { Activity, Coins, FileText, GitPullRequest, Gauge, LayoutDashboard, Monitor, Moon, RefreshCw, SquareTerminal, Sun } from "lucide-react"
+import { Monitor, Moon, RefreshCw, Sun } from "lucide-react"
 import { cn } from "@/lib/utils"
-import {
-  Sidebar, SidebarContent, SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarHeader,
-  SidebarMenu, SidebarMenuButton, SidebarMenuItem, SidebarRail, SidebarTrigger,
-} from "@/components/ui/sidebar"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList, ComboboxTrigger, ComboboxValue } from "@/components/ui/combobox"
 import { Button } from "@/components/ui/button"
-import { Separator } from "@/components/ui/separator"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import { fmt, scopeText, UNIT_LABELS } from "@/lib/format"
 import { useTheme, type ThemeChoice } from "@/lib/theme"
@@ -18,13 +13,13 @@ import { control, segmented } from "@/components/controls"
 import { RANGES, type Dashboard, type Range, type Unit } from "@/lib/types"
 
 export const SECTIONS = [
-  { id: "overview", label: "Overview", icon: LayoutDashboard },
-  { id: "seats", label: "Seats", icon: Gauge },
-  { id: "tokens", label: "Tokens and cost", icon: Coins },
-  { id: "activity", label: "Activity", icon: Activity },
-  { id: "tools", label: "Tools", icon: SquareTerminal },
-  { id: "prs", label: "Pull requests", icon: GitPullRequest },
-  { id: "artifacts", label: "Artifacts", icon: FileText },
+  { id: "overview", label: "Overview" },
+  { id: "seats", label: "Seats" },
+  { id: "tokens", label: "Spend" },
+  { id: "activity", label: "Activity" },
+  { id: "tools", label: "Tools" },
+  { id: "prs", label: "Pull requests" },
+  { id: "artifacts", label: "Artifacts" },
 ] as const
 
 const STALE_INTERVALS = 3
@@ -49,9 +44,9 @@ function useActiveSection(ready: boolean) {
 function Mark({ className }: { className?: string }) {
   return (
     <svg viewBox="0 0 16 16" className={className} aria-hidden>
-      <rect x="1" y="9" width="3" height="6" rx="1" fill="#338ced" />
-      <rect x="6.5" y="5" width="3" height="10" rx="1" fill="#338ced" />
-      <rect x="12" y="1" width="3" height="14" rx="1" fill="#e76624" />
+      <rect x="1" y="9" width="3" height="6" rx="1" fill="#42a3ec" />
+      <rect x="6.5" y="5" width="3" height="10" rx="1" fill="#42a3ec" />
+      <rect x="12" y="1" width="3" height="14" rx="1" fill="#f5a524" />
     </svg>
   )
 }
@@ -74,40 +69,6 @@ function ThemeSwitch() {
         </ToggleGroupItem>
       ))}
     </ToggleGroup>
-  )
-}
-
-export function AppSidebar({ ready }: { ready: boolean }) {
-  const active = useActiveSection(ready)
-  return (
-    <Sidebar collapsible="icon" className="border-r-0">
-      <SidebarHeader className="px-3 pt-4">
-        <a href="#overview" className="flex items-center gap-2.5 rounded-md px-1 py-1 outline-hidden focus-visible:ring-2 focus-visible:ring-sidebar-ring">
-          <Mark className="size-5 shrink-0" />
-          <span className="truncate text-[15px] font-semibold tracking-tight group-data-[collapsible=icon]:hidden">Claude dashboard</span>
-        </a>
-      </SidebarHeader>
-      <SidebarContent>
-        <SidebarGroup>
-          <SidebarGroupLabel className="text-sidebar-muted">Sections</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <SidebarMenu>
-              {SECTIONS.map(s => (
-                <SidebarMenuItem key={s.id}>
-                  <SidebarMenuButton isActive={active === s.id} tooltip={s.label}
-                    className="text-sidebar-muted data-active:[&_svg]:text-sidebar-primary"
-                    render={<a href={`#${s.id}`} aria-current={active === s.id ? "location" : undefined} />}>
-                    <s.icon />
-                    <span>{s.label}</span>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ))}
-            </SidebarMenu>
-          </SidebarGroupContent>
-        </SidebarGroup>
-      </SidebarContent>
-      <SidebarRail />
-    </Sidebar>
   )
 }
 
@@ -161,7 +122,7 @@ function FilterSelect({ label, value, onChange, items }: {
   const all = [{ value: ALL, label: `All ${label.toLowerCase()}s` }, ...items]
   return (
     <Select items={all} value={value || ALL} onValueChange={v => onChange(!v || v === ALL ? "" : String(v))}>
-      <SelectTrigger aria-label={label} size="sm" className={cn(control, "h-8 max-w-none min-w-0 flex-1 basis-[calc(50%-0.25rem)] bg-card sm:max-w-60 sm:flex-none sm:basis-auto")}>
+      <SelectTrigger aria-label={label} size="sm" className={cn(control, "h-7 max-w-none min-w-0 flex-1 basis-[calc(50%-0.25rem)] bg-card text-xs sm:max-w-60 sm:flex-none sm:basis-auto")}>
         <SelectValue />
       </SelectTrigger>
       <SelectContent alignItemWithTrigger={false} align="end" className={MENU}>
@@ -181,7 +142,7 @@ function ProjectPicker({ value, onChange, projects }: { value: string; onChange:
     <Combobox items={items} value={selected} onValueChange={(v: Option | null) => onChange(!v || v.value === ALL ? "" : v.value)}
       isItemEqualToValue={(a: Option, b: Option) => a.value === b.value}>
       <ComboboxTrigger aria-label="Project"
-        render={<Button variant="outline" size="sm" className={cn(control, "h-8 max-w-none min-w-0 flex-1 basis-[calc(50%-0.25rem)] justify-between gap-1.5 bg-card px-2.5 font-normal sm:max-w-60 sm:flex-none sm:basis-auto")} />}>
+        render={<Button variant="outline" size="sm" className={cn(control, "h-7 max-w-none min-w-0 flex-1 basis-[calc(50%-0.25rem)] justify-between gap-1.5 bg-card px-2.5 text-xs font-normal sm:max-w-60 sm:flex-none sm:basis-auto")} />}>
         <span className="truncate"><ComboboxValue /></span>
       </ComboboxTrigger>
       <ComboboxContent align="end" className="w-72 min-w-(--anchor-width) max-w-[calc(100vw-2rem)] outline-none">
@@ -199,8 +160,13 @@ function ProjectPicker({ value, onChange, projects }: { value: string; onChange:
   )
 }
 
-export function Topbar({ d, filters, setFilter, fetchedAt, failing, mode, setRefreshMode, refresh, refreshing }: {
+/**
+ * The control bar: brand, section tabs and theme on top; the scope, filters and freshness below.
+ * Both rows stick, so the filters stay in reach while reading any section.
+ */
+export function TopBar({ d, ready, filters, setFilter, fetchedAt, failing, mode, setRefreshMode, refresh, refreshing }: {
   d: Dashboard | null
+  ready: boolean
   filters: Filters
   setFilter: <K extends keyof Filters>(k: K, v: Filters[K]) => void
   fetchedAt: number
@@ -210,22 +176,34 @@ export function Topbar({ d, filters, setFilter, fetchedAt, failing, mode, setRef
   refresh: () => void
   refreshing: boolean
 }) {
+  const active = useActiveSection(ready)
   const seatName = (n: number) => (n === 1 ? "Seat 1 · home" : `Seat ${n}`)
   return (
-    <header className="sticky top-0 z-20 flex flex-wrap items-center gap-x-4 gap-y-2 border-b bg-header px-4 py-3 shadow-[0_1px_3px_oklch(0.2_0.02_275/0.06)] backdrop-blur-md md:px-8">
-      <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-1">
-        <SidebarTrigger className={cn(control, "-ml-1 text-muted-foreground")} />
-        <Separator orientation="vertical" className="h-4" />
-        <span className="text-[15px] font-semibold tracking-tight whitespace-nowrap">{d ? scopeText(d) : "Last 7 days"}</span>
-        <span className="inline-flex items-center gap-1">
-          <Live fetchedAt={fetchedAt} failing={failing} mode={mode} />
-          <RefreshControl mode={mode} setMode={setRefreshMode} refresh={refresh} refreshing={refreshing} />
-        </span>
-      </div>
-      <div className="ml-auto flex w-full flex-wrap items-center gap-2 sm:w-auto">
+    <header className="relative top-0 z-30 border-b bg-header/95 backdrop-blur-md md:sticky">
+      <div className="border-b"><div className="mx-auto flex max-w-[1920px] flex-wrap items-center gap-x-6 px-4 md:h-12 md:flex-nowrap md:px-5">
+        <a href="#overview" className="flex h-12 items-center gap-2 rounded-md text-sm font-bold tracking-tight whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+          <Mark className="size-[18px]" />Claude dashboard
+        </a>
+        <nav aria-label="Sections" className="order-last -mx-4 w-[calc(100%+2rem)] overflow-x-auto px-2 scroll-fade-x md:order-none md:mx-0 md:h-full md:w-auto md:px-0">
+          <ul className="flex h-10 md:h-full">
+            {SECTIONS.map(s => (
+              <li key={s.id}>
+                <a href={`#${s.id}`} aria-current={active === s.id ? "location" : undefined}
+                  className={cn("flex h-full items-center px-3 text-[13px] font-medium whitespace-nowrap text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:text-foreground",
+                    active === s.id && "text-foreground shadow-[inset_0_-2px_0_var(--tab-on)]")}>
+                  {s.label}
+                </a>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        <div className="ml-auto flex items-center gap-2"><ThemeSwitch /></div>
+      </div></div>
+      <div className="mx-auto flex max-w-[1920px] flex-wrap items-center gap-x-3 gap-y-2 px-4 py-2 md:px-5">
+        <span className="text-[13px] font-semibold whitespace-nowrap">{d ? scopeText(d) : "Last 7 days"}</span>
         <ToggleGroup size="sm" spacing={0.5} aria-label="Time range" value={[filters.range]}
-          onValueChange={v => v[0] && setFilter("range", v[0] as Range)} className={cn(segmented.group, "w-full sm:w-auto")}>
-          {RANGES.map(r => <ToggleGroupItem key={r} value={r} className={cn(segmented.item, "numeric flex-1 sm:flex-none")}>{r}</ToggleGroupItem>)}
+          onValueChange={v => v[0] && setFilter("range", v[0] as Range)} className={segmented.group}>
+          {RANGES.map(r => <ToggleGroupItem key={r} value={r} className={cn(segmented.item, "numeric")}>{r}</ToggleGroupItem>)}
         </ToggleGroup>
         {d?.units && d.units.length > 1 && (
           <ToggleGroup size="sm" spacing={0.5} aria-label="Bucket size" value={[d.unit]}
@@ -236,7 +214,10 @@ export function Topbar({ d, filters, setFilter, fetchedAt, failing, mode, setRef
         <FilterSelect label="Seat" value={filters.account} onChange={v => setFilter("account", v)}
           items={(d?.filters.accounts ?? []).map(a => ({ value: String(a.n), label: seatName(a.n) }))} />
         <ProjectPicker value={filters.project} onChange={v => setFilter("project", v)} projects={d?.filters.projects ?? []} />
-        <ThemeSwitch />
+        <span className="ml-auto inline-flex items-center gap-1">
+          <Live fetchedAt={fetchedAt} failing={failing} mode={mode} />
+          <RefreshControl mode={mode} setMode={setRefreshMode} refresh={refresh} refreshing={refreshing} />
+        </span>
       </div>
     </header>
   )
@@ -244,10 +225,10 @@ export function Topbar({ d, filters, setFilter, fetchedAt, failing, mode, setRef
 
 export function Section({ id, title, note, children }: { id: string; title: string; note?: ReactNode; children: ReactNode }) {
   return (
-    <section id={id} aria-labelledby={`${id}-h`} className="mt-10 first:mt-0">
-      <div className="mb-4 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-        <h2 id={`${id}-h`} className="text-xl font-semibold tracking-tight">{title}</h2>
-        {note && <p className="text-[13px] text-muted-foreground">{note}</p>}
+    <section id={id} aria-labelledby={`${id}-h`} className="mt-8 first:mt-0">
+      <div className="mb-3 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+        <h2 id={`${id}-h`} className="text-base font-semibold tracking-tight">{title}</h2>
+        {note && <p className="text-xs text-muted-foreground">{note}</p>}
       </div>
       <SectionBoundary name={title}>{children}</SectionBoundary>
     </section>
@@ -257,7 +238,7 @@ export function Section({ id, title, note, children }: { id: string; title: stri
 export function Footer({ d }: { d: Dashboard }) {
   const h = d.health
   return (
-    <footer className="numeric mx-auto grid w-full max-w-[1640px] gap-2 border-t px-4 pt-4 pb-8 text-xs text-muted-foreground md:px-8">
+    <footer className="numeric mx-auto grid w-full max-w-[1920px] gap-2 border-t px-4 pt-4 pb-8 text-xs text-muted-foreground md:px-5">
       <div className="flex flex-wrap gap-x-4 gap-y-1">
         {Object.entries(d.status).map(([name, st]) => (
           <span key={name} className={cn("inline-flex items-center gap-1.5", st.error && "text-critical")}>
