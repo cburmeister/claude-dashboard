@@ -1,28 +1,12 @@
 import { useId } from "react"
 import { Area, AreaChart, ResponsiveContainer, YAxis } from "recharts"
-import { useChartLib } from "@/lib/chart-lib"
-import { Plot } from "@/components/charts/plot"
 
 /** A trend line for a stat tile: a smooth line over a fading wash, the latest point marked, no axes. */
 export function Sparkline({ values, zero = true }: { values: (number | null)[]; zero?: boolean }) {
   const id = "spark" + useId().replace(/[^a-zA-Z0-9]/g, "")
   const rows = values.map((v, i) => ({ i, v }))
   const lastIdx = values.findLastIndex(v => v != null)
-  const lib = useChartLib()
-  const known = values.filter((v): v is number => v != null)
-  if (known.length < 2) return <div className="h-9" aria-hidden />
-  if (lib !== "recharts") {
-    return (
-      <div className="h-9 w-full" aria-hidden>
-        <Plot lib={lib} height={36} spec={{
-          x: values.map((_, i) => i), time: false, bare: true, fmt: v => String(v),
-          series: [{ key: "v", label: "", color: "var(--chart-1)", values, kind: "area", width: 1.75, fill: 0.15 }],
-          y: zero ? { min: 0 } : { min: Math.min(...known), max: Math.max(...known) },
-          dots: [{ x: lastIdx, y: values[lastIdx] ?? 0, color: "var(--chart-1)" }],
-        }} />
-      </div>
-    )
-  }
+  if (values.filter(v => v != null).length < 2) return <div className="h-9" aria-hidden />
   return (
     <div className="h-9 w-full" aria-hidden>
       <ResponsiveContainer width="100%" height="100%" initialDimension={{ width: 160, height: 36 }}>

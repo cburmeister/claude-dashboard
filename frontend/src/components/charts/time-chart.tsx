@@ -4,9 +4,6 @@ import { DropdownMenuCheckboxItem, DropdownMenuGroup, DropdownMenuSeparator } fr
 import { ChartCard, Empty, FillChart, Legend, MenuChoice, axisTick, seriesTable, stackShape, useHidden, type Fmt, type SeriesDef } from "@/components/charts/kit"
 import { bucketLabel, fmt, tickLabel } from "@/lib/format"
 import type { Dashboard } from "@/lib/types"
-import { useChartLib } from "@/lib/chart-lib"
-import { Plot } from "@/components/charts/plot"
-import type { ChartSpec } from "@/components/charts/spec"
 
 export type View = "bars" | "lines" | "area" | "share"
 
@@ -83,7 +80,6 @@ export function TimeChart({ d, series, fmt: f, view, compare, hidden }: {
   compare?: (number | null)[] | null
   hidden?: Set<string>
 }) {
-  const lib = useChartLib()
   const visible = series.filter(s => !hidden?.has(s.key))
   const keys = visible.map(s => s.key)
   const share = view === "share"
@@ -102,19 +98,6 @@ export function TimeChart({ d, series, fmt: f, view, compare, hidden }: {
   const config = Object.fromEntries(series.map(s => [s.key, { label: s.label, color: s.color }]))
   const yFmt: Fmt = share ? (v, full) => fmt.pct(v, full ? 1 : 0) : f
   if (!d.x.length) return <Empty>No data in this range yet</Empty>
-  if (lib !== "recharts") {
-    const spec: ChartSpec = {
-      x: d.x, band: true, xFmt: t => tickLabel(t, d), title: t => bucketLabel(t, d),
-      series: [
-        ...visible.map(s => ({ key: s.key, label: s.label, color: s.color, values: rows.map(r => r[s.key]),
-          kind: view === "bars" ? "bar" as const : view === "lines" ? "line" as const : "area" as const, stack: view !== "lines", fill: share ? 0.35 : 0.2 })),
-        ...(compare && !share ? [{ key: PREV, label: "Previous period", color: "var(--muted-foreground)", values: rows.map(r => r[PREV]), kind: "line" as const, dash: [5, 4], width: 1.75 }] : []),
-      ],
-      y: share ? { min: 0, max: 1, ticks: [0, 0.25, 0.5, 0.75, 1], fmt: v => yFmt(v) } : { fmt: v => yFmt(v) },
-      fmt: v => yFmt(v, true), total: view !== "lines" && !share,
-    }
-    return <Plot lib={lib} spec={spec} />
-  }
   return (
     <FillChart config={config}>
       <ComposedChart data={rows} margin={{ top: 6, right: 6, bottom: 0, left: 0 }} barCategoryGap="22%">

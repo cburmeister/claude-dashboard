@@ -2,8 +2,6 @@ import { useMemo } from "react"
 import { Area, AreaChart, CartesianGrid, ReferenceDot, Tooltip, XAxis, YAxis } from "recharts"
 import { FillChart } from "@/components/charts/kit"
 import type { TimelineSession } from "@/lib/types"
-import { useChartLib } from "@/lib/chart-lib"
-import { Plot } from "@/components/charts/plot"
 
 const whenFmt = new Intl.DateTimeFormat(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })
 
@@ -29,14 +27,6 @@ export const peakLabel = (t: number) => whenFmt.format(t)
 
 /** Sessions running at once as a step area, the peak marked. */
 export function Concurrency({ rows, peak, start, end }: { rows: { t: number; c: number }[]; peak: { t: number; c: number }; start: number; end: number }) {
-  const lib = useChartLib()
-  if (lib !== "recharts") {
-    return <Plot lib={lib} spec={{
-      x: rows.map(r => r.t), xDomain: [start, end], xFmt: t => whenFmt.format(t), title: t => whenFmt.format(t),
-      series: [{ key: "c", label: "Sessions at once", color: "var(--chart-2)", values: rows.map(r => r.c), kind: "step", fill: 0.25, width: 1.5 }],
-      fmt: v => String(v), dots: peak.c > 0 ? [{ x: peak.t, y: peak.c, color: "var(--chart-2)" }] : [],
-    }} />
-  }
   return (
       <FillChart config={{ c: { label: "Sessions at once", color: "var(--chart-2)" } }}>
         <AreaChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>

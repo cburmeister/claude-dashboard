@@ -5,8 +5,6 @@ import { ChartCard, FillChart, Empty, MenuChoice, axisTick, seriesTable, type Fm
 import { ChartOptions, CompareKey, TimeChart, useChartOptions } from "@/components/charts/time-chart"
 import { bucketLabel, fmt, tickLabel } from "@/lib/format"
 import type { Dashboard } from "@/lib/types"
-import { useChartLib } from "@/lib/chart-lib"
-import { Plot } from "@/components/charts/plot"
 
 const MODEL_SLOT: Record<string, number> = { "Opus 5.5": 1, "Fable 5.2": 2, "Haiku 5.5": 3, "Sonnet 5.5": 4, "Opus 5": 5, "Fable 5.1": 7 }
 export const modelColor = (m: string) => (MODEL_SLOT[m] ? `var(--chart-${MODEL_SLOT[m]})` : "var(--chart-other)")
@@ -106,7 +104,6 @@ const HIT_FLOOR_STEP = 0.05
 
 /** Cache hit rate per period on a zoomed scale, against the whole range as a dashed line, so dips stand out. */
 export function CacheTrend({ d }: { d: Dashboard }) {
-  const lib = useChartLib()
   const tok = d.series.tokens
   const rows: CacheRow[] = d.x.map((t, i) => ({ t, hit: d.series.cache_hit[i], read: tok.cache_read[i], write: tok.cache_write[i], fresh: tok.input[i] }))
   const hits = rows.map(r => r.hit).filter((v): v is number => v != null)
@@ -127,14 +124,7 @@ export function CacheTrend({ d }: { d: Dashboard }) {
   return (
     <ChartCard title="Cache hit rate" table={table}
       figure={fmt.pct(overall, 1)} description="Share of prompt tokens read from cache; dashed, the whole range">
-      {!hits.length ? <Empty>No prompt tokens in this range yet</Empty> : lib !== "recharts" ? (
-        <Plot lib={lib} spec={{
-          x: rows.map(r => r.t), band: true, xFmt: t => tickLabel(t, d), title: t => bucketLabel(t, d),
-          series: [{ key: "hit", label: "Hit rate", color: "var(--chart-1)", values: rows.map(r => r.hit), kind: "area", fill: 0.2 }],
-          y: { min: lo, max: 1, fmt: v => pct(v) }, fmt: v => fmt.pct(v, 1),
-          refs: overall != null ? [{ y: overall, label: `Range ${fmt.pct(overall, 1)}`, dash: true }] : [],
-        }} />
-      ) : (
+      {!hits.length ? <Empty>No prompt tokens in this range yet</Empty> : (
         <FillChart config={{ hit: { label: "Hit rate", color: "var(--chart-1)" } }}>
           <AreaChart data={rows} margin={{ top: 8, right: 8, bottom: 0, left: 0 }}>
             <defs>

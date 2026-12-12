@@ -3,8 +3,6 @@ import { ChartContainer } from "@/components/ui/chart"
 import { pace } from "@/components/panels/seats"
 import { fmt } from "@/lib/format"
 import type { Limit } from "@/lib/types"
-import { useChartLib } from "@/lib/chart-lib"
-import { Plot } from "@/components/charts/plot"
 
 const HOUR = 3600e3
 const WINDOW_MS: Record<string, number> = { "5h": 5 * HOUR }
@@ -24,7 +22,6 @@ type Row = { t: number; used?: number | null; projected?: number | null; estimat
  * same rate (dashed), and the limit at the top. Where the dashed line meets the top is when it runs out.
  */
 export function BurnUp({ l, samples, now }: { l: Limit; samples: [number, number][]; now: number }) {
-  const lib = useChartLib()
   const len = WINDOW_MS[l.kind] ?? WEEK_MS
   const reset = l.resets_at ?? now + len
   const start = reset - len
@@ -49,20 +46,6 @@ export function BurnUp({ l, samples, now }: { l: Limit; samples: [number, number
         <span className="truncate text-xs text-muted-foreground">{limitLabel(l.kind)}</span>
         <b className="numeric text-base font-bold tracking-tight">{fmt.pct100(l.percent)}</b>
       </figcaption>
-      {lib !== "recharts" ? (
-        <div role="img" aria-label={`${limitLabel(l.kind)}: ${fmt.pct100(l.percent)} used. ${verdict}. Resets ${when.format(reset)}.`}>
-          <Plot lib={lib} height={48} spec={{
-            x: rows.map(r => r.t), xDomain: [start, reset], bare: true, y: { min: 0, max: 100 }, fmt: v => fmt.pct100(v),
-            series: [
-              { key: "estimated", label: "Before readings", color: "var(--muted-foreground)", values: rows.map(r => r.estimated ?? null), kind: "line", width: 1.25, dash: [1, 4] },
-              { key: "used", label: "Used", color, values: rows.map(r => r.used ?? null), kind: "area", fill: 0.25 },
-              { key: "projected", label: "At this pace", color, values: rows.map(r => r.projected ?? null), kind: "line", width: 1.75, dash: [5, 4] },
-            ],
-            refs: [{ y: 100, dash: true }, { y: NEAR_LIMIT, color: "var(--border)" }, { x: now }],
-            dots: [{ x: now, y: l.percent, color }, ...(runsOutAt ? [{ x: runsOutAt, y: 100, color: "var(--critical)" }] : [])],
-          }} />
-        </div>
-      ) : (
       <ChartContainer config={{ used: { label: "Used", color }, projected: { label: "At this pace", color } }} className="aspect-auto h-12 w-full"
         role="img" aria-label={`${limitLabel(l.kind)}: ${fmt.pct100(l.percent)} used. ${verdict}. Resets ${when.format(reset)}. A dotted line marks use before readings began, assumed to start from zero.`}>
         <ComposedChart data={rows} margin={{ top: 4, right: 4, bottom: 2, left: 4 }}>
@@ -87,7 +70,6 @@ export function BurnUp({ l, samples, now }: { l: Limit; samples: [number, number
           {runsOutAt && <ReferenceDot x={runsOutAt} y={100} r={3} fill="var(--critical)" stroke="var(--card)" strokeWidth={2} />}
         </ComposedChart>
       </ChartContainer>
-      )}
       <p className="grid text-xs leading-snug" title={`Window ${span.format(start)} to ${span.format(reset)}`}>
         <span className={tone === "critical" ? "truncate font-semibold text-critical" : "truncate text-foreground"}>{verdict}</span>
         <span className="truncate text-muted-foreground">Resets {when.format(reset)}</span>
