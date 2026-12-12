@@ -71,11 +71,18 @@ muted text color, ending in their name and number. Every chart has a legend
 when it has two or more series, and a table view. Charts that share the time
 buckets share a crosshair.
 
+Time charts share one component (`src/components/charts/time-chart.tsx`):
+the card header switches the drawing (stacked bars, lines, stacked area,
+share of total) and overlays the previous period's total as a dashed line
+(not offered for share of total, which has no comparable total). Stacked
+areas use straight segments, so layers never cross between points.
+
 | Concept | What it answers |
 |---|---|
+| Insights | The few findings worth acting on, in words, most urgent first: at most two quota warnings, then spend pace, a dominant project, a failing tool, a cache dip |
 | Stat tile | A value, its change against the previous period, and a smooth sparkline with the latest point marked |
 | Spend pace | Running cost by day, this range against the same days one range earlier: the gap is how much faster or slower spend is going |
-| Spend by model | Each model's total in the header; select one to put it on the baseline in its color, with every other model folded into one gray stack above it |
+| Spend | By model, seat, or project, as cost or output tokens. Each group's total in the header; select one to put it on the baseline in its color, with the others folded into one gray stack. Projects past the top seven fold into Other |
 | Pace meter | A quota bar with notches at 70% and 90%, a dashed mark for how much of the window has gone, and a forecast: use at reset, or when the limit runs out first |
 | Cache hit rate | The hit rate per period on a zoomed scale, against the whole range as a dashed line, so a dip stands out |
 | Activity | Sessions, prompts, and agent time in one chart; the header shows each total and picks the one drawn |

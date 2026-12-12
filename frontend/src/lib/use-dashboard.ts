@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react"
-import { isDashboard, RANGES, type Dashboard, type Range } from "./types"
+import { isDashboard, RANGES, type Dashboard, type Range, type Unit } from "./types"
 
-export type Filters = { range: Range; account: string; project: string }
+export type Filters = { range: Range; unit: Unit | ""; account: string; project: string }
 
 const FETCH_TIMEOUT_MS = 20_000
 const FOCUS_MIN_AGE_MS = 10_000
@@ -31,6 +31,7 @@ function readFilters(): Filters {
   const range = p.get("range")
   return {
     range: RANGES.includes(range as Range) ? (range as Range) : "7d",
+    unit: ["hour", "day", "week"].includes(p.get("unit") ?? "") ? (p.get("unit") as Unit) : "",
     account: p.get("account") ?? "",
     project: p.get("project") ?? "",
   }
@@ -38,6 +39,7 @@ function readFilters(): Filters {
 
 function query(f: Filters) {
   const q = new URLSearchParams({ range: f.range })
+  if (f.unit) q.set("unit", f.unit)
   if (f.account) q.set("account", f.account)
   if (f.project) q.set("project", f.project)
   return q
@@ -126,7 +128,7 @@ export function useDashboard() {
   }, [])
 
   const setFilter = useCallback(<K extends keyof Filters>(key: K, value: Filters[K]) => {
-    setFilters(f => ({ ...f, [key]: value }))
+    setFilters(f => ({ ...f, [key]: value, ...(key === "range" ? { unit: "" } : {}) }))
   }, [])
 
   return {

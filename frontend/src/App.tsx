@@ -4,6 +4,7 @@ import { Toaster } from "@/components/ui/sonner"
 import { TooltipProvider } from "@/components/ui/tooltip"
 import { AppSidebar, Footer, Section, Topbar } from "@/components/shell"
 import { Overview } from "@/components/sections/overview"
+import { Insights } from "@/components/sections/insights"
 import { Seats } from "@/components/sections/seats"
 import { Tokens } from "@/components/sections/tokens"
 import { Activity } from "@/components/sections/activity"
@@ -53,7 +54,10 @@ export function App() {
             className="mx-auto w-full max-w-[1640px] px-4 pt-6 pb-10 outline-none transition-opacity duration-200 data-[busy=true]:opacity-75 md:px-8"
             data-busy={loading && !!data}>
             <Section id="overview" title="Overview" note={data ? `Change is against the previous ${RANGE_WORDS[data.range]}.` : undefined}>
-              <Overview d={data} />
+              <div className="grid gap-4">
+                {data && <Insights d={data} now={fetchedAt || data.now} />}
+                <Overview d={data} />
+              </div>
             </Section>
             {data ? <Body d={data} /> : <div className="mt-10"><Loading /></div>}
           </main>

@@ -20,6 +20,11 @@ RANGES = {
     "1y": (timedelta(days=364), "week", 1),
 }
 
+# The bucket units each range can be drawn in; the first is the default.
+UNITS = {"24h": ("hour",), "7d": ("day", "hour"), "30d": ("day", "week"), "90d": ("day", "week"), "1y": ("week",)}
+# Seats and projects past this many fold into "Other" in the grouped series.
+GROUP_TOP = 7
+
 MODEL_ORDER = ["Opus 5.5", "Fable 5.2", "Fable 5.1", "Haiku 5.5", "Sonnet 5.5", "Opus 5"]
 
 
@@ -36,8 +41,12 @@ def ms(dt):
     return int(dt.timestamp() * 1000)
 
 
-def buckets(key, now=None):
-    span, unit, step = RANGES[key]
+def buckets(key, now=None, unit=None):
+    span, default_unit, step = RANGES[key]
+    if unit in UNITS[key] and unit != default_unit:
+        step = 1
+    else:
+        unit = default_unit
     now = now or datetime.now()
     if unit == "hour":
         top = now.replace(minute=0, second=0, microsecond=0)
@@ -51,7 +60,7 @@ def buckets(key, now=None):
     else:
         monday = (now - timedelta(days=now.weekday())).replace(hour=0, minute=0, second=0, microsecond=0)
         end = monday + timedelta(days=7)
-        n = span.days // 7
+        n = -(-span.days // 7)
         starts = [end - timedelta(weeks=n - i) for i in range(n)]
     return [ms(s) for s in starts], ms(end), unit, step
 
@@ -428,28 +437,77 @@ def filters(conn):
     return {"projects": projects, "accounts": accounts}
 
 
-def cost_by_bucket(conn, q, starts, end):
-    """Total API-equivalent cost per bucket."""
-    sf, sa = q.sessions()
-    rows = conn.execute(f"""SELECT ts / 3600000 h, sum(cost) FROM messages WHERE ts >= ? AND ts < ?{sf} GROUP BY h""",
-                        [starts[0], end] + sa)
-    return bucketize(rows, starts, end, 1)[0]
+def group_series(conn, q, starts, end):
+    """Cost and output tokens per bucket by seat and by project. The top seats and projects by
+    cost keep their own series; the rest fold into "Other"."""
+    msf, ma = q.sessions("m.session_id")
+    n = len(starts)
+    by_seat, by_project = {}, {}
+    for h, project, seat, c, o in conn.execute(f"""SELECT m.ts / 3600000 h, s.project, a.n, sum(m.cost), sum(m.output)
+            FROM messages m LEFT JOIN sessions s ON s.session_id = m.session_id
+            LEFT JOIN accounts a ON a.uuid = s.account
+            WHERE m.ts >= ? AND m.ts < ?{msf} GROUP BY h, s.project, a.n""", [starts[0], end] + ma):
+        i = bucket_index(starts, end, h * 3_600_000)
+        if i is None:
+            continue
+        for table, key in ((by_seat, str(seat) if seat else "?"), (by_project, project or "?")):
+            cost_s, out_s = table.setdefault(key, ([0.0] * n, [0] * n))
+            cost_s[i] += c or 0
+            out_s[i] += o or 0
+
+    def top(table):
+        order = sorted(table, key=lambda k: -sum(table[k][0]))
+        kept = {k: table[k] for k in order[:GROUP_TOP]}
+        rest = order[GROUP_TOP:]
+        if rest:
+            kept["Other"] = ([sum(table[k][0][i] for k in rest) for i in range(n)],
+                             [sum(table[k][1][i] for k in rest) for i in range(n)])
+        return kept
+
+    seats_, projects = top(by_seat), top(by_project)
+    return {
+        "seats": list(seats_), "projects": list(projects),
+        "cost_by_seat": {k: v[0] for k, v in seats_.items()}, "output_by_seat": {k: v[1] for k, v in seats_.items()},
+        "cost_by_project": {k: v[0] for k, v in projects.items()},
+        "output_by_project": {k: v[1] for k, v in projects.items()},
+    }
 
 
-def dashboard(conn, range_key="7d", account=None, project=None, status=None):
+def previous_series(conn, q, starts, end):
+    """The totals each chart can compare against: the same buckets, one range earlier."""
+    shift = end - starts[0]
+    prev = [t - shift for t in starts]
+    s = series(conn, q, prev, starts[0])
+    t = s["tokens"]
+    add = lambda *arrs: [sum(v) for v in zip(*arrs)]  # noqa: E731
+    return {
+        "x": prev,
+        "cost": add(*s["cost_by_model"].values()) if s["cost_by_model"] else [0] * len(prev),
+        "output": t["output"],
+        "tokens": add(t["input"], t["output"], t["cache_read"], t["cache_write"]),
+        "cache_hit": s["cache_hit"],
+        "sessions": s["sessions"], "prompts": add(s["prompts"], s["commands"]), "busy_hours": s["busy_hours"],
+        "tool_calls": add(s["tool_calls"], s["subagent_tool_calls"]),
+        "prs_merged": add(s["prs_merged_claude"], s["prs_merged_other"]),
+        "reviews_given": s["reviews_given"],
+        "artifacts": add(s["artifacts_new"], s["artifacts_updated"]),
+    }
+
+
+def dashboard(conn, range_key="7d", account=None, project=None, status=None, unit=None):
     range_key = range_key if range_key in RANGES else "7d"
     q = Q(account, project)
-    starts, end, unit, step = buckets(range_key)
+    starts, end, unit, step = buckets(range_key, unit=unit)
     now = ms(datetime.now())
     span = ms(datetime.now()) - ms(datetime.now() - RANGES[range_key][0])
     a = now - span
     started = time.perf_counter()
     out = {
-        "range": range_key, "unit": unit, "step": step, "x": starts, "end": end, "now": now, "start": a,
+        "range": range_key, "unit": unit, "units": list(UNITS[range_key]), "step": step, "x": starts, "end": end,
+        "now": now, "start": a,
         "kpis": kpis(conn, q, a, now), "previous": kpis(conn, q, a - span, a),
-        "series": {**series(conn, q, starts, end),
-                   # The same buckets one range earlier, for the this-period-against-last comparison.
-                   "cost_previous": cost_by_bucket(conn, q, [t - (end - starts[0]) for t in starts], starts[0])},
+        "series": {**series(conn, q, starts, end), **group_series(conn, q, starts, end)},
+        "previous_series": previous_series(conn, q, starts, end),
         "breakdowns": breakdowns(conn, q, a, now),
         "tables": tables(conn, q, a, now),
         "seats": seat_section(conn, q, a, now),

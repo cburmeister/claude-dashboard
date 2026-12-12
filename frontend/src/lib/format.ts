@@ -5,6 +5,7 @@ const HM = new Intl.DateTimeFormat(undefined, { hour: "2-digit", minute: "2-digi
 const WHEN = new Intl.DateTimeFormat(undefined, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" })
 const TICK_DAY = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" })
 const TICK_HOUR = new Intl.DateTimeFormat(undefined, { hour: "numeric" })
+const TICK_DAY_HOUR = new Intl.DateTimeFormat(undefined, { weekday: "short", hour: "numeric" })
 const SPAN_DAYS = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric" })
 const SPAN_HOURS = new Intl.DateTimeFormat(undefined, { weekday: "short", hour: "numeric", minute: "2-digit" })
 const SPAN_YEAR = new Intl.DateTimeFormat(undefined, { month: "short", day: "numeric", year: "numeric" })
@@ -70,9 +71,12 @@ export function bucketLabel(t: number, d: Pick<Dashboard, "unit" | "step">) {
 }
 
 /** Short axis label for a bucket start. */
-export function tickLabel(t: number, d: Pick<Dashboard, "range">) {
-  return d.range === "24h" ? TICK_HOUR.format(new Date(t)) : TICK_DAY.format(new Date(t))
+export function tickLabel(t: number, d: Pick<Dashboard, "range" | "unit">) {
+  if (d.unit === "hour") return d.range === "24h" ? TICK_HOUR.format(new Date(t)) : TICK_DAY_HOUR.format(new Date(t))
+  return TICK_DAY.format(new Date(t))
 }
+
+export const UNIT_LABELS = { hour: "Hourly", day: "Daily", week: "Weekly" } as const
 
 export function scopeText(d: Pick<Dashboard, "range" | "start" | "now">) {
   const f = d.range === "24h" ? SPAN_HOURS : d.range === "1y" ? SPAN_YEAR : SPAN_DAYS

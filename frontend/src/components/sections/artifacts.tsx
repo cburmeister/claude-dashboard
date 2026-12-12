@@ -1,4 +1,5 @@
-import { ChartCard, DataTable, Legend, TimeBars, seriesTable, type Fmt, type SeriesDef } from "@/components/charts/kit"
+import { ChartCard, DataTable, type Fmt, type SeriesDef } from "@/components/charts/kit"
+import { TimeCard } from "@/components/charts/time-chart"
 import { fmt } from "@/lib/format"
 import type { Dashboard } from "@/lib/types"
 
@@ -12,10 +13,8 @@ export function Artifacts({ d }: { d: Dashboard }) {
   ]
   return (
     <div className="grid gap-4 lg:grid-cols-2">
-      <ChartCard title="Artifact publishes" description="From Artifact tool calls and publish-artifact runs in Claude Code." table={seriesTable(d, series, intFmt)}>
-        <Legend items={series} />
-        <TimeBars d={d} series={series} fmt={intFmt} />
-      </ChartCard>
+      <TimeCard id="artifacts" title="Artifact publishes" description="From Artifact tool calls and publish-artifact runs in Claude Code."
+        d={d} series={series} fmt={intFmt} compare={d.previous_series?.artifacts} />
       <ChartCard title="Artifacts">
         <DataTable rows={d.tables.artifacts} rowKey={r => r.url} sortKey="last"
           columns={[

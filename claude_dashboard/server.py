@@ -128,15 +128,16 @@ class Handler(BaseHTTPRequestHandler):
 
     def dashboard(self, params):
         key = (params.get("range", "7d"), params.get("account") or "", params.get("project") or "")
+        unit = params.get("unit") or ""
         version = self.collector.version if self.collector else 0
         with self.cache_lock:
-            hit = self.cache.get(key)
+            hit = self.cache.get(key + (unit,))
             if hit and hit[0] == version and time.time() - hit[1] < 10:
                 return self.send_body(hit[2], "application/json")
-        data = api.dashboard(self.conn(), *key, status=self.collector.snapshot() if self.collector else {})
+        data = api.dashboard(self.conn(), *key, status=self.collector.snapshot() if self.collector else {}, unit=unit or None)
         body = json.dumps(data, separators=(",", ":")).encode()
         with self.cache_lock:
-            self.cache[key] = (version, time.time(), body)
+            self.cache[key + (unit,)] = (version, time.time(), body)
             if len(self.cache) > 50:
                 self.cache.pop(next(iter(self.cache)))
         self.send_body(body, "application/json")

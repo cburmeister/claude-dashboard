@@ -2,7 +2,8 @@ import { useState } from "react"
 import { toast } from "sonner"
 import { cn } from "@/lib/utils"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { ChartCard, DataTable, Legend, TableToggle, TimeBars, seriesTable, type Fmt, type SeriesDef } from "@/components/charts/kit"
+import { ChartCard, DataTable, Legend, TableToggle, seriesTable, useHidden, type Fmt, type SeriesDef } from "@/components/charts/kit"
+import { ChartOptions, CompareKey, TimeChart, useChartOptions } from "@/components/charts/time-chart"
 import { fmt } from "@/lib/format"
 import type { Dashboard } from "@/lib/types"
 
@@ -15,13 +16,16 @@ type Measure = "sessions" | "prompts" | "busy"
 function ActivityChart({ d }: { d: Dashboard }) {
   const [measure, setMeasure] = useState<Measure>("prompts")
   const [asTable, setAsTable] = useState(false)
+  const [opts, setOpts] = useChartOptions("activity", { view: "bars", compare: false })
+  const { hidden, toggle } = useHidden()
   const s = d.series
-  const tabs: { key: Measure; label: string; total: string; series: SeriesDef[]; fmt: Fmt; note: string }[] = [
-    { key: "sessions", label: "Active sessions", total: fmt.int(d.kpis.sessions), fmt: intFmt, note: "Sessions with a main-thread response.",
+  const prev = d.previous_series
+  const tabs: { key: Measure; label: string; total: string; series: SeriesDef[]; fmt: Fmt; note: string; compare?: number[] }[] = [
+    { key: "sessions", label: "Active sessions", total: fmt.int(d.kpis.sessions), fmt: intFmt, note: "Sessions with a main-thread response.", compare: prev?.sessions,
       series: [{ key: "sessions", label: "Sessions", color: "var(--chart-1)", values: s.sessions }] },
-    { key: "prompts", label: "Prompts", total: fmt.int(d.kpis.prompts), fmt: intFmt, note: "Typed prompts and slash commands, from prompt history.",
+    { key: "prompts", label: "Prompts", total: fmt.int(d.kpis.prompts), fmt: intFmt, note: "Typed prompts and slash commands, from prompt history.", compare: prev?.prompts,
       series: [{ key: "prompts", label: "Prompts", color: "var(--chart-1)", values: s.prompts }, { key: "commands", label: "Slash commands", color: "var(--chart-2)", values: s.commands }] },
-    { key: "busy", label: "Agent working time", total: fmt.hours(d.kpis.busy_hours), fmt: v => fmt.hours(v), note: "Hours the agent spent on turns.",
+    { key: "busy", label: "Agent working time", total: fmt.hours(d.kpis.busy_hours), fmt: v => fmt.hours(v), note: "Hours the agent spent on turns.", compare: prev?.busy_hours,
       series: [{ key: "busy", label: "Hours", color: "var(--chart-1)", values: s.busy_hours }] },
   ]
   const tab = tabs.find(t => t.key === measure) ?? tabs[0]
@@ -38,17 +42,22 @@ function ActivityChart({ d }: { d: Dashboard }) {
         ))}
       </div>
       <CardContent className="grid gap-1 py-4">
-        <div className="mb-2 flex items-center justify-between gap-3">
+        <div className="mb-2 flex flex-wrap items-center justify-between gap-3">
           <p className="text-[13px] text-muted-foreground">{tab.note}</p>
-          <TableToggle on={asTable} onChange={setAsTable} />
+          <div className="flex items-center gap-1.5">
+            {!asTable && <ChartOptions opts={opts} set={setOpts} />}
+            <TableToggle on={asTable} onChange={setAsTable} />
+          </div>
         </div>
         {asTable ? (() => {
           const t = seriesTable(d, tab.series, tab.fmt)
           return <DataTable columns={t.columns} rows={t.rows} rowKey={t.rowKey} maxHeight={360} />
         })() : (
           <>
-            <Legend items={tab.series} />
-            <TimeBars d={d} series={tab.series} fmt={tab.fmt} height={220} />
+            <Legend items={tab.series} hidden={hidden} onToggle={toggle}
+              extra={opts.compare && opts.view !== "share" && tab.compare ? <CompareKey /> : null} />
+            <TimeChart d={d} series={tab.series} fmt={tab.fmt} view={opts.view} hidden={hidden} height={220}
+              compare={opts.compare && opts.view !== "share" ? tab.compare : null} />
           </>
         )}
       </CardContent>

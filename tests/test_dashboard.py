@@ -107,6 +107,12 @@ class ApiHelpersTest(unittest.TestCase):
         self.assertEqual(datetime.fromtimestamp(starts[-1] / 1000), datetime(2026, 12, 11))
         starts, _, _, _ = api.buckets("24h", now=datetime(2026, 12, 11, 16, 5))
         self.assertEqual(datetime.fromtimestamp(starts[-1] / 1000), datetime(2026, 12, 11, 16))
+        starts, _, unit, step = api.buckets("7d", now=datetime(2026, 12, 11, 16, 5), unit="hour")
+        self.assertEqual((len(starts), unit, step), (168, "hour", 1))
+        starts, _, unit, _ = api.buckets("30d", now=datetime(2026, 12, 11, 16, 5), unit="week")
+        self.assertEqual((len(starts), unit), (5, "week"))
+        _, _, unit, _ = api.buckets("1y", unit="hour")  # not offered for a year: the default
+        self.assertEqual(unit, "week")
 
     def test_histogram_and_names(self):
         self.assertEqual([b["n"] for b in api.histogram([0.5, 2, 30, 200])], [1, 1, 0, 1, 0, 1])
@@ -152,6 +158,8 @@ class EndToEndTest(unittest.TestCase):
                 self.assertAlmostEqual(k["tool_error_rate"], 0.5)
                 self.assertEqual(d["tables"]["sessions"][0]["title"], "Fix the thing")
                 self.assertEqual(sum(sum(v) for v in d["series"]["cost_by_model"].values()), k["cost"])
+                self.assertAlmostEqual(sum(sum(v) for v in d["series"]["cost_by_project"].values()), k["cost"])
+                self.assertEqual(len(d["previous_series"]["cost"]), len(d["x"]))
                 json.dumps(d)  # the payload serializes
 
 

@@ -1,4 +1,5 @@
 export type Range = "24h" | "7d" | "30d" | "90d" | "1y"
+export type Unit = "hour" | "day" | "week"
 export const RANGES: Range[] = ["24h", "7d", "30d", "90d", "1y"]
 
 export type Kpis = {
@@ -47,7 +48,27 @@ export type Series = {
   ready_to_merge_median_h: (number | null)[]
   ttm_histogram: { label: string; n: number }[]
   ttm_points: [number, number, number, string][]
-  cost_previous?: number[]
+  seats?: string[]
+  projects?: string[]
+  cost_by_seat?: Record<string, number[]>
+  output_by_seat?: Record<string, number[]>
+  cost_by_project?: Record<string, number[]>
+  output_by_project?: Record<string, number[]>
+}
+
+export type PreviousSeries = {
+  x: number[]
+  cost: number[]
+  output: number[]
+  tokens: number[]
+  cache_hit: (number | null)[]
+  sessions: number[]
+  prompts: number[]
+  busy_hours: number[]
+  tool_calls: number[]
+  prs_merged: number[]
+  reviews_given: number[]
+  artifacts: number[]
 }
 
 export type Limit = { kind: string; percent: number; severity: string; resets_at: number | null }
@@ -118,7 +139,8 @@ export type TaskStatus = {
 
 export type Dashboard = {
   range: Range
-  unit: "hour" | "day" | "week"
+  unit: Unit
+  units?: Unit[]
   step: number
   x: number[]
   start: number
@@ -127,9 +149,11 @@ export type Dashboard = {
   kpis: Kpis
   previous: Kpis
   series: Series
+  previous_series?: PreviousSeries
   breakdowns: {
     models: { model: string; messages: number; output: number; cache_read: number; cost: number }[]
     projects: { project: string; sessions: number; cost: number; output: number; busy_hours: number }[]
+    accounts?: { account: number; sessions: number; cost: number; output: number; tokens: number }[]
     tools: Counted[]
     bash: Counted[]
     skills: Counted[]

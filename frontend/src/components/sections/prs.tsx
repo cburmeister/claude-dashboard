@@ -1,7 +1,8 @@
 import { Area, AreaChart, CartesianGrid, LabelList, ReferenceLine, Scatter, ScatterChart, Tooltip, XAxis, YAxis, ZAxis } from "recharts"
 import { ChartContainer } from "@/components/ui/chart"
 import { Badge } from "@/components/ui/badge"
-import { ChartCard, DataTable, Empty, Legend, RankList, TimeBars, axisTick, seriesTable, type Fmt, type SeriesDef } from "@/components/charts/kit"
+import { ChartCard, DataTable, Empty, Legend, RankList, axisTick, type Fmt, type SeriesDef } from "@/components/charts/kit"
+import { TimeCard } from "@/components/charts/time-chart"
 import { dayLabel, fmt } from "@/lib/format"
 import type { Dashboard, MergedPr, OpenPr } from "@/lib/types"
 
@@ -151,19 +152,15 @@ export function PullRequests({ d }: { d: Dashboard }) {
   const reviews: SeriesDef[] = [{ key: "reviews", label: "Reviews", color: "var(--chart-1)", values: d.series.reviews_given }]
   return (
     <div className="grid gap-4 lg:grid-cols-2 xl:grid-cols-6">
-      <ChartCard className="xl:col-span-3" title="PRs merged" table={seriesTable(d, merged, intFmt)}
-        description={`${fmt.int(d.kpis.prs_merged)} merged and ${fmt.int(d.kpis.prs_opened)} opened in this range.`}>
-        <Legend items={merged} />
-        <TimeBars d={d} series={merged} fmt={intFmt} />
-      </ChartCard>
+      <TimeCard id="prs-merged" className="xl:col-span-3" title="PRs merged" d={d} series={merged} fmt={intFmt} compare={d.previous_series?.prs_merged}
+        description={`${fmt.int(d.kpis.prs_merged)} merged and ${fmt.int(d.kpis.prs_opened)} opened in this range.`} />
       <div className="xl:col-span-3"><TimeToMerge d={d} /></div>
       <div className="lg:col-span-2 xl:col-span-2"><Adoption d={d} /></div>
       <ChartCard className="xl:col-span-2" title="Time to merge, spread" description="Opened to merged, my PRs merged in this range.">
         <RankList fmt={fmt.int} rows={d.series.ttm_histogram.map(r => ({ label: r.label, n: r.n }))} />
       </ChartCard>
-      <ChartCard className="xl:col-span-2" title="Reviews given" description="Other people's PRs I first reviewed." table={seriesTable(d, reviews, intFmt)}>
-        <TimeBars d={d} series={reviews} fmt={intFmt} />
-      </ChartCard>
+      <TimeCard id="reviews" className="xl:col-span-2" title="Reviews given" description="Other people's PRs I first reviewed."
+        d={d} series={reviews} fmt={intFmt} compare={d.previous_series?.reviews_given} views={["bars", "lines", "area"]} />
       <ChartCard className="xl:col-span-3" title="My open PRs" description={`${d.tables.open_prs.length} open`}>
         <DataTable rows={d.tables.open_prs} rowKey={r => r.url} sortKey="created"
           columns={[

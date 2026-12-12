@@ -17,7 +17,7 @@ const HIGH = 70
 
 export const seatName = (n: number) => (n === 1 ? "Seat 1 · home" : `Seat ${n}`)
 export const seatColor = (n: number) => `var(--chart-${Math.min(n, 8)})`
-const limitName = (kind: string) => (kind === "5h" ? "5-hour window" : kind === "7d" ? "Weekly, all models" : `Weekly, ${kind}`)
+export const limitName = (kind: string) => (kind === "5h" ? "5-hour window" : kind === "7d" ? "Weekly, all models" : `Weekly, ${kind}`)
 
 function status(p: number) {
   if (p >= NEAR_LIMIT) return { tone: "critical", word: "near limit" } as const
@@ -29,7 +29,7 @@ function status(p: number) {
  * Where the limit is heading if the rest of the window goes like the part so far:
  * the share of the window gone, the projected use at reset, and when the limit runs out if that comes first.
  */
-function pace(l: Limit, now: number) {
+export function pace(l: Limit, now: number) {
   if (!l.resets_at) return null
   const len = WINDOW_MS[l.kind] ?? WEEK_MS
   const elapsed = now - (l.resets_at - len)

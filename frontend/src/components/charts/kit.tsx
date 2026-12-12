@@ -1,12 +1,10 @@
 import { useMemo, useState, type ReactNode } from "react"
 import { ChartColumnBig, Table2 } from "lucide-react"
-import { Bar, BarChart, CartesianGrid, XAxis, YAxis, Tooltip } from "recharts"
 import { cn } from "@/lib/utils"
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { ChartContainer, type ChartConfig } from "@/components/ui/chart"
 import { Button } from "@/components/ui/button"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
-import { bucketLabel, tickLabel } from "@/lib/format"
+import { bucketLabel } from "@/lib/format"
 import type { Dashboard } from "@/lib/types"
 
 export type Fmt = (v: number, full?: boolean) => string
@@ -136,16 +134,17 @@ export function TableToggle({ on, onChange }: { on: boolean; onChange: (on: bool
 // ---------- legend ----------
 
 /** Legend entries are buttons: select one to hide or show its series. */
-export function Legend({ items, hidden, onToggle, line = false }: {
+export function Legend({ items, hidden, onToggle, line = false, extra }: {
   items: { key: string; label: string; color: string }[]
   hidden?: Set<string>
   onToggle?: (key: string) => void
   line?: boolean
+  extra?: ReactNode
 }) {
-  if (items.length < 2) return null
+  if (items.length < 2 && !extra) return null
   return (
     <div className="-mx-2 -mt-1 mb-2 flex flex-wrap gap-0.5">
-      {items.map(it => {
+      {items.length > 1 && items.map(it => {
         const off = hidden?.has(it.key) ?? false
         return (
           <button key={it.key} type="button" aria-pressed={!off} disabled={!onToggle}
@@ -157,6 +156,7 @@ export function Legend({ items, hidden, onToggle, line = false }: {
           </button>
         )
       })}
+      {extra}
     </div>
   )
 }
@@ -228,45 +228,6 @@ export function stackShape(keys: string[], key: string) {
 }
 
 export const axisTick = { fontSize: 11 }
-
-/** Stacked columns over the dashboard's time buckets. Charts that share buckets share a crosshair. */
-export function TimeBars({ d, series, fmt, height = 220, hidden, sync = true }: {
-  d: Dashboard
-  series: SeriesDef[]
-  fmt: Fmt
-  height?: number
-  hidden?: Set<string>
-  sync?: boolean
-}) {
-  const visible = series.filter(s => !hidden?.has(s.key))
-  const keys = visible.map(s => s.key)
-  const rows = useMemo(() => d.x.map((t, i) => {
-    const row: Record<string, number | null> = { t }
-    for (const s of series) row[s.key] = s.values[i] ?? null
-    return row
-  }), [d.x, series])
-  const config = Object.fromEntries(series.map(s => [s.key, { label: s.label, color: s.color }])) satisfies ChartConfig
-  const labels = Object.fromEntries(series.map(s => [s.key, s.label]))
-  const colors = Object.fromEntries(series.map(s => [s.key, s.color]))
-  if (!d.x.length) return <Empty className="min-h-0" >No data in this range yet</Empty>
-  return (
-    <ChartContainer config={config} className="aspect-auto w-full" style={{ height }}>
-      <BarChart data={rows} syncId={sync ? "time" : undefined} margin={{ top: 4, right: 4, bottom: 0, left: 0 }} barCategoryGap="22%">
-        <CartesianGrid vertical={false} />
-        <XAxis dataKey="t" tickLine={false} axisLine={false} tickMargin={8} minTickGap={28} tick={axisTick}
-          tickFormatter={t => tickLabel(Number(t), d)} />
-        <YAxis width={48} tickLine={false} axisLine={false} tick={axisTick} tickFormatter={v => fmt(Number(v))} allowDecimals={false} />
-        <Tooltip cursor={{ fill: "var(--accent)", radius: 4 }} isAnimationActive={false}
-          content={p => p.active && <ChartTip active={p.active} payload={p.payload as ReadonlyArray<TipItem>} title={bucketLabel(Number(p.label), d)}
-            fmt={fmt} labels={labels} colors={colors} total />} />
-        {visible.map(s => (
-          <Bar key={s.key} dataKey={s.key} stackId="a" fill={s.color} maxBarSize={24} isAnimationActive={false}
-            shape={stackShape(keys, s.key)} />
-        ))}
-      </BarChart>
-    </ChartContainer>
-  )
-}
 
 /** A time-series table for a chart card: one row per bucket, newest first. */
 export function seriesTable(d: Dashboard, series: SeriesDef[], fmt: Fmt) {

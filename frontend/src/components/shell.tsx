@@ -10,12 +10,12 @@ import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, 
 import { Button } from "@/components/ui/button"
 import { Separator } from "@/components/ui/separator"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
-import { fmt, scopeText } from "@/lib/format"
+import { fmt, scopeText, UNIT_LABELS } from "@/lib/format"
 import { useTheme, type ThemeChoice } from "@/lib/theme"
 import { REFRESH_MODES, refreshEvery, useNow, type Filters, type RefreshMode } from "@/lib/use-dashboard"
 import { SectionBoundary } from "@/components/section-boundary"
 import { control, segmented } from "@/components/controls"
-import { RANGES, type Dashboard, type Range } from "@/lib/types"
+import { RANGES, type Dashboard, type Range, type Unit } from "@/lib/types"
 
 export const SECTIONS = [
   { id: "overview", label: "Overview", icon: LayoutDashboard },
@@ -227,6 +227,12 @@ export function Topbar({ d, filters, setFilter, fetchedAt, failing, mode, setRef
           onValueChange={v => v[0] && setFilter("range", v[0] as Range)} className={cn(segmented.group, "w-full sm:w-auto")}>
           {RANGES.map(r => <ToggleGroupItem key={r} value={r} className={cn(segmented.item, "numeric flex-1 sm:flex-none")}>{r}</ToggleGroupItem>)}
         </ToggleGroup>
+        {d?.units && d.units.length > 1 && (
+          <ToggleGroup size="sm" spacing={0.5} aria-label="Bucket size" value={[d.unit]}
+            onValueChange={v => v[0] && setFilter("unit", v[0] as Unit)} className={segmented.group}>
+            {d.units.map(u => <ToggleGroupItem key={u} value={u} className={segmented.item}>{UNIT_LABELS[u]}</ToggleGroupItem>)}
+          </ToggleGroup>
+        )}
         <FilterSelect label="Seat" value={filters.account} onChange={v => setFilter("account", v)}
           items={(d?.filters.accounts ?? []).map(a => ({ value: String(a.n), label: seatName(a.n) }))} />
         <ProjectPicker value={filters.project} onChange={v => setFilter("project", v)} projects={d?.filters.projects ?? []} />

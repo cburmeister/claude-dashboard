@@ -16,8 +16,10 @@ Or `make run` to serve in the foreground.
 
 ## What it shows
 
-Every panel follows one filter row: time range (24h, 7d, 30d, 90d, 1y), seat
-(account), and project; the project picker filters as you type. Each tile
+Every panel follows one filter row: time range (24h, 7d, 30d, 90d, 1y), bucket
+size where the range offers a choice (hourly or daily for 7d, daily or weekly
+for 30d and 90d), seat (account), and project; the project picker filters as
+you type. Each tile
 compares with the period before. A sidebar on the left (it collapses, and on
 a phone it slides out) jumps between sections and marks the one in view. The
 top bar also switches the theme (system, light or dark); the browser
@@ -33,7 +35,17 @@ remembers it.
 | Pull requests | PRs merged (with and without the Claude Code line), time to merge (one dot per PR, log scale, a median line), the Claude Code share of the org's merged PRs per week, the spread of merge times, reviews given, my open PRs, PRs merged in the range |
 | Artifacts | Publishes over time (new and updated), the artifacts with their sessions |
 
-Charts have a table view, and the crosshair is shared across charts. Seat
+Overview opens with up to four findings worked out from the data: a limit
+that runs out before it resets, spend running ahead of or behind the previous
+period, a project driving a quarter or more of spend, a tool or MCP server
+failing a tenth or more of its calls, or a dip in the cache hit rate. Each
+links to its section.
+
+Every time chart can be drawn as stacked bars, lines, stacked area, or each
+series' share of the total, and can overlay the previous period's total as a
+dashed line; the choice is kept per chart in the browser. Spend groups by
+model, seat, or project. Charts have a table view, and the crosshair is
+shared across charts. Seat
 meters mark 70% and 90%, where the status turns high and near limit.
 
 ## Where the data comes from
