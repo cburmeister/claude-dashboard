@@ -1,0 +1,3806 @@
+{
+  "uid": "claude-dashboard",
+  "title": "Claude dashboard",
+  "tags": [
+    "claude-code"
+  ],
+  "schemaVersion": 41,
+  "editable": true,
+  "graphTooltip": 1,
+  "time": {
+    "from": "now-7d",
+    "to": "now"
+  },
+  "refresh": "1m",
+  "timepicker": {
+    "refresh_intervals": [
+      "30s",
+      "1m",
+      "5m",
+      "15m"
+    ]
+  },
+  "templating": {
+    "list": [
+      {
+        "name": "bucket",
+        "label": "Bucket",
+        "type": "custom",
+        "query": "Hour : 3600, Day : 86400, Week : 604800",
+        "options": [
+          {
+            "text": "Hour",
+            "value": "3600",
+            "selected": false
+          },
+          {
+            "text": "Day",
+            "value": "86400",
+            "selected": true
+          },
+          {
+            "text": "Week",
+            "value": "604800",
+            "selected": false
+          }
+        ],
+        "current": {
+          "text": "Day",
+          "value": "86400"
+        }
+      },
+      {
+        "name": "seat",
+        "label": "Seat",
+        "type": "query",
+        "datasource": {
+          "type": "frser-sqlite-datasource",
+          "uid": "claude-dashboard"
+        },
+        "query": "select n from accounts order by n",
+        "definition": "select n from accounts order by n",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": "'__all__'",
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      },
+      {
+        "name": "limit",
+        "label": "Limit",
+        "type": "query",
+        "hide": 2,
+        "datasource": {
+          "type": "frser-sqlite-datasource",
+          "uid": "claude-dashboard"
+        },
+        "query": "select distinct kind from seat_samples order by 1",
+        "definition": "select distinct kind from seat_samples order by 1",
+        "refresh": 1,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      },
+      {
+        "name": "project",
+        "label": "Project",
+        "type": "query",
+        "datasource": {
+          "type": "frser-sqlite-datasource",
+          "uid": "claude-dashboard"
+        },
+        "query": "select distinct project from sessions where project is not null order by 1",
+        "definition": "select distinct project from sessions where project is not null order by 1",
+        "refresh": 2,
+        "sort": 1,
+        "multi": true,
+        "includeAll": true,
+        "allValue": "'__all__'",
+        "current": {
+          "text": [
+            "All"
+          ],
+          "value": [
+            "$__all"
+          ]
+        }
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "Spend",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "time series",
+          "rawQueryText": "select $__from / 1000 as time, (select sum(m.cost) from message_hours m left join sessions s using (session_id) where m.h >= (($__from - ($__to - $__from))) / 3600000 and m.h <= ($__from) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring})))) as \"Spend\" union all select $__to / 1000, (select sum(m.cost) from message_hours m left join sessions s using (session_id) where m.h >= ($__from) / 3600000 and m.h <= ($__to) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring})))) order by 1",
+          "queryText": "select $__from / 1000 as time, (select sum(m.cost) from message_hours m left join sessions s using (session_id) where m.h >= (($__from - ($__to - $__from))) / 3600000 and m.h <= ($__from) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring})))) as \"Spend\" union all select $__to / 1000, (select sum(m.cost) from message_hours m left join sessions s using (session_id) where m.h >= ($__from) / 3600000 and m.h <= ($__to) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring})))) order by 1",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          },
+          "decimals": 0,
+          "unit": "currencyUSD"
+        },
+        "overrides": []
+      },
+      "description": "What the tokens would cost at API list prices. On a subscription it is not what you paid. The small figure is the change against the period before.",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value",
+        "justifyMode": "auto",
+        "showPercentChange": true,
+        "percentChangeColorMode": "same_as_value"
+      }
+    },
+    {
+      "id": 2,
+      "title": "Merged PRs",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 3,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "time series",
+          "rawQueryText": "select $__from / 1000 as time, (select count(*) from prs where role = 'author' and merged >= (($__from - ($__to - $__from))) and merged <= ($__from)) as \"Merged PRs\" union all select $__to / 1000, (select count(*) from prs where role = 'author' and merged >= ($__from) and merged <= ($__to)) order by 1",
+          "queryText": "select $__from / 1000 as time, (select count(*) from prs where role = 'author' and merged >= (($__from - ($__to - $__from))) and merged <= ($__from)) as \"Merged PRs\" union all select $__to / 1000, (select count(*) from prs where role = 'author' and merged >= ($__from) and merged <= ($__to)) order by 1",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "description": "The small figure is the change against the period before.",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value",
+        "justifyMode": "auto",
+        "showPercentChange": true,
+        "percentChangeColorMode": "same_as_value"
+      }
+    },
+    {
+      "id": 3,
+      "title": "Lines changed",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "time series",
+          "rawQueryText": "select $__from / 1000 as time, (select coalesce(sum(s.lines_added), 0) + coalesce(sum(s.lines_removed), 0) from sessions s where s.session_id in (select m.session_id from message_hours m where m.h >= (($__from - ($__to - $__from))) / 3600000 and m.h <= ($__from) / 3600000) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring})))) as \"Lines changed\" union all select $__to / 1000, (select coalesce(sum(s.lines_added), 0) + coalesce(sum(s.lines_removed), 0) from sessions s where s.session_id in (select m.session_id from message_hours m where m.h >= ($__from) / 3600000 and m.h <= ($__to) / 3600000) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring})))) order by 1",
+          "queryText": "select $__from / 1000 as time, (select coalesce(sum(s.lines_added), 0) + coalesce(sum(s.lines_removed), 0) from sessions s where s.session_id in (select m.session_id from message_hours m where m.h >= (($__from - ($__to - $__from))) / 3600000 and m.h <= ($__from) / 3600000) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring})))) as \"Lines changed\" union all select $__to / 1000, (select coalesce(sum(s.lines_added), 0) + coalesce(sum(s.lines_removed), 0) from sessions s where s.session_id in (select m.session_id from message_hours m where m.h >= ($__from) / 3600000 and m.h <= ($__to) / 3600000) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring})))) order by 1",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "description": "Lines added and removed by the sessions active in the range. The small figure is the change against the period before.",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value",
+        "justifyMode": "auto",
+        "showPercentChange": true,
+        "percentChangeColorMode": "same_as_value"
+      }
+    },
+    {
+      "id": 4,
+      "title": "Spend per PR",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 9,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "time series",
+          "rawQueryText": "select $__from / 1000 as time, (select (select sum(m.cost) from message_hours m left join sessions s using (session_id) where m.h >= (($__from - ($__to - $__from))) / 3600000 and m.h <= ($__from) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring})))) / nullif((select count(*) from prs where role = 'author' and merged >= (($__from - ($__to - $__from))) and merged <= ($__from)), 0)) as \"Spend per PR\" union all select $__to / 1000, (select (select sum(m.cost) from message_hours m left join sessions s using (session_id) where m.h >= ($__from) / 3600000 and m.h <= ($__to) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring})))) / nullif((select count(*) from prs where role = 'author' and merged >= ($__from) and merged <= ($__to)), 0)) order by 1",
+          "queryText": "select $__from / 1000 as time, (select (select sum(m.cost) from message_hours m left join sessions s using (session_id) where m.h >= (($__from - ($__to - $__from))) / 3600000 and m.h <= ($__from) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring})))) / nullif((select count(*) from prs where role = 'author' and merged >= (($__from - ($__to - $__from))) and merged <= ($__from)), 0)) as \"Spend per PR\" union all select $__to / 1000, (select (select sum(m.cost) from message_hours m left join sessions s using (session_id) where m.h >= ($__from) / 3600000 and m.h <= ($__to) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring})))) / nullif((select count(*) from prs where role = 'author' and merged >= ($__from) and merged <= ($__to)), 0)) order by 1",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          },
+          "decimals": 2,
+          "unit": "currencyUSD"
+        },
+        "overrides": []
+      },
+      "description": "The small figure is the change against the period before.",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value",
+        "justifyMode": "auto",
+        "showPercentChange": true,
+        "percentChangeColorMode": "same_as_value"
+      }
+    },
+    {
+      "id": 5,
+      "title": "Fan-out",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "time series",
+          "rawQueryText": "select $__from / 1000 as time, (with p as (select p.session_id, p.ts, lead(p.ts) over (partition by p.session_id order by p.ts) as nxt from prompts p join sessions s using (session_id) where p.kind = 'prompt' and p.ts >= (($__from - ($__to - $__from))) and p.ts <= ($__from) and s.entrypoint = 'cli' and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring})))), pr as (select ts, (select max(m.ts) from messages m where m.session_id = p.session_id and m.sidechain = 0 and m.ts > p.ts and m.ts < p.nxt) as last, nxt from p where nxt is not null), x as (select (last - ts) / 1000.0 as run, (nxt - last) / 1000.0 as wait from pr where last is not null), n as (select (select avg(run) from (select run, row_number() over (order by run) as rn, count(*) over () as c from x) where rn in ((c + 1) / 2, (c + 2) / 2)) as nt, (select avg(wait) from (select wait, row_number() over (order by wait) as rn, count(*) over () as c from (select wait from x where wait < 180)) where rn in ((c + 1) / 2, (c + 2) / 2)) as it) select (nt + it) / nullif(it, 0) from n) as \"Fan-out\" union all select $__to / 1000, (with p as (select p.session_id, p.ts, lead(p.ts) over (partition by p.session_id order by p.ts) as nxt from prompts p join sessions s using (session_id) where p.kind = 'prompt' and p.ts >= ($__from) and p.ts <= ($__to) and s.entrypoint = 'cli' and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring})))), pr as (select ts, (select max(m.ts) from messages m where m.session_id = p.session_id and m.sidechain = 0 and m.ts > p.ts and m.ts < p.nxt) as last, nxt from p where nxt is not null), x as (select (last - ts) / 1000.0 as run, (nxt - last) / 1000.0 as wait from pr where last is not null), n as (select (select avg(run) from (select run, row_number() over (order by run) as rn, count(*) over () as c from x) where rn in ((c + 1) / 2, (c + 2) / 2)) as nt, (select avg(wait) from (select wait, row_number() over (order by wait) as rn, count(*) over () as c from (select wait from x where wait < 180)) where rn in ((c + 1) / 2, (c + 2) / 2)) as it) select (nt + it) / nullif(it, 0) from n) order by 1",
+          "queryText": "select $__from / 1000 as time, (with p as (select p.session_id, p.ts, lead(p.ts) over (partition by p.session_id order by p.ts) as nxt from prompts p join sessions s using (session_id) where p.kind = 'prompt' and p.ts >= (($__from - ($__to - $__from))) and p.ts <= ($__from) and s.entrypoint = 'cli' and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring})))), pr as (select ts, (select max(m.ts) from messages m where m.session_id = p.session_id and m.sidechain = 0 and m.ts > p.ts and m.ts < p.nxt) as last, nxt from p where nxt is not null), x as (select (last - ts) / 1000.0 as run, (nxt - last) / 1000.0 as wait from pr where last is not null), n as (select (select avg(run) from (select run, row_number() over (order by run) as rn, count(*) over () as c from x) where rn in ((c + 1) / 2, (c + 2) / 2)) as nt, (select avg(wait) from (select wait, row_number() over (order by wait) as rn, count(*) over () as c from (select wait from x where wait < 180)) where rn in ((c + 1) / 2, (c + 2) / 2)) as it) select (nt + it) / nullif(it, 0) from n) as \"Fan-out\" union all select $__to / 1000, (with p as (select p.session_id, p.ts, lead(p.ts) over (partition by p.session_id order by p.ts) as nxt from prompts p join sessions s using (session_id) where p.kind = 'prompt' and p.ts >= ($__from) and p.ts <= ($__to) and s.entrypoint = 'cli' and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring})))), pr as (select ts, (select max(m.ts) from messages m where m.session_id = p.session_id and m.sidechain = 0 and m.ts > p.ts and m.ts < p.nxt) as last, nxt from p where nxt is not null), x as (select (last - ts) / 1000.0 as run, (nxt - last) / 1000.0 as wait from pr where last is not null), n as (select (select avg(run) from (select run, row_number() over (order by run) as rn, count(*) over () as c from x) where rn in ((c + 1) / 2, (c + 2) / 2)) as nt, (select avg(wait) from (select wait, row_number() over (order by wait) as rn, count(*) over () as c from (select wait from x where wait < 180)) where rn in ((c + 1) / 2, (c + 2) / 2)) as it) select (nt + it) / nullif(it, 0) from n) order by 1",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          },
+          "decimals": 2,
+          "unit": "none"
+        },
+        "overrides": []
+      },
+      "description": "How many agents one person can keep working: (median agent run + median reply) / median reply, after Olsen and Wood 2004. Interactive sessions only. The small figure is the change against the period before.",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value",
+        "justifyMode": "auto",
+        "showPercentChange": true,
+        "percentChangeColorMode": "same_as_value"
+      }
+    },
+    {
+      "id": 6,
+      "title": "Cache hit rate",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 15,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "time series",
+          "rawQueryText": "select $__from / 1000 as time, (select sum(m.cache_read) * 1.0 / nullif(sum(m.input + m.cache_read + m.cache_5m + m.cache_1h), 0) from message_hours m left join sessions s using (session_id) where m.h >= (($__from - ($__to - $__from))) / 3600000 and m.h <= ($__from) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring})))) as \"Cache hit rate\" union all select $__to / 1000, (select sum(m.cache_read) * 1.0 / nullif(sum(m.input + m.cache_read + m.cache_5m + m.cache_1h), 0) from message_hours m left join sessions s using (session_id) where m.h >= ($__from) / 3600000 and m.h <= ($__to) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring})))) order by 1",
+          "queryText": "select $__from / 1000 as time, (select sum(m.cache_read) * 1.0 / nullif(sum(m.input + m.cache_read + m.cache_5m + m.cache_1h), 0) from message_hours m left join sessions s using (session_id) where m.h >= (($__from - ($__to - $__from))) / 3600000 and m.h <= ($__from) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring})))) as \"Cache hit rate\" union all select $__to / 1000, (select sum(m.cache_read) * 1.0 / nullif(sum(m.input + m.cache_read + m.cache_5m + m.cache_1h), 0) from message_hours m left join sessions s using (session_id) where m.h >= ($__from) / 3600000 and m.h <= ($__to) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring})))) order by 1",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds",
+            "fixedColor": "blue"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "red",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 0.7
+              },
+              {
+                "color": "green",
+                "value": 0.9
+              }
+            ]
+          },
+          "decimals": 1,
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "description": "The small figure is the change against the period before.",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value",
+        "justifyMode": "auto",
+        "showPercentChange": true,
+        "percentChangeColorMode": "same_as_value"
+      }
+    },
+    {
+      "id": 7,
+      "title": "Sessions",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "time series",
+          "rawQueryText": "select $__from / 1000 as time, (select count(distinct m.session_id) from message_hours m left join sessions s using (session_id) where m.h >= (($__from - ($__to - $__from))) / 3600000 and m.h <= ($__from) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) and m.sidechain = 0) as \"Sessions\" union all select $__to / 1000, (select count(distinct m.session_id) from message_hours m left join sessions s using (session_id) where m.h >= ($__from) / 3600000 and m.h <= ($__to) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) and m.sidechain = 0) order by 1",
+          "queryText": "select $__from / 1000 as time, (select count(distinct m.session_id) from message_hours m left join sessions s using (session_id) where m.h >= (($__from - ($__to - $__from))) / 3600000 and m.h <= ($__from) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) and m.sidechain = 0) as \"Sessions\" union all select $__to / 1000, (select count(distinct m.session_id) from message_hours m left join sessions s using (session_id) where m.h >= ($__from) / 3600000 and m.h <= ($__to) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) and m.sidechain = 0) order by 1",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "description": "The small figure is the change against the period before.",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value",
+        "justifyMode": "auto",
+        "showPercentChange": true,
+        "percentChangeColorMode": "same_as_value"
+      }
+    },
+    {
+      "id": 8,
+      "title": "Prompts",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 21,
+        "y": 0,
+        "w": 3,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "time series",
+          "rawQueryText": "select $__from / 1000 as time, (select count(*) from prompts p left join sessions s using (session_id) where p.kind = 'prompt' and p.ts >= (($__from - ($__to - $__from))) and p.ts <= ($__from) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring})))) as \"Prompts\" union all select $__to / 1000, (select count(*) from prompts p left join sessions s using (session_id) where p.kind = 'prompt' and p.ts >= ($__from) and p.ts <= ($__to) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring})))) order by 1",
+          "queryText": "select $__from / 1000 as time, (select count(*) from prompts p left join sessions s using (session_id) where p.kind = 'prompt' and p.ts >= (($__from - ($__to - $__from))) and p.ts <= ($__from) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring})))) as \"Prompts\" union all select $__to / 1000, (select count(*) from prompts p left join sessions s using (session_id) where p.kind = 'prompt' and p.ts >= ($__from) and p.ts <= ($__to) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring})))) order by 1",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          },
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "description": "The small figure is the change against the period before.",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value",
+        "justifyMode": "auto",
+        "showPercentChange": true,
+        "percentChangeColorMode": "same_as_value"
+      }
+    },
+    {
+      "id": 9,
+      "title": "Now",
+      "type": "row",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 4,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 10,
+      "title": "Running now",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 5,
+        "w": 7,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "table",
+          "rawQueryText": "select coalesce(s.title, substr(m.session_id, 1, 8)) as \"Session\", coalesce(s.project, 'unknown') as \"Project\", a.n as \"Seat\", max(m.ts) / 1000 as \"Last response\" from messages m left join sessions s using (session_id) left join accounts a on a.uuid = s.account where m.ts > (strftime('%s', 'now') - 600) * 1000 and m.sidechain = 0 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by m.session_id order by 4 desc",
+          "queryText": "select coalesce(s.title, substr(m.session_id, 1, 8)) as \"Session\", coalesce(s.project, 'unknown') as \"Project\", a.n as \"Seat\", max(m.ts) / 1000 as \"Last response\" from messages m left join sessions s using (session_id) left join accounts a on a.uuid = s.account where m.ts > (strftime('%s', 'now') - 600) * 1000 and m.sidechain = 0 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by m.session_id order by 4 desc",
+          "timeColumns": [
+            "Last response"
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Seat"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 60
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Project"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 150
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Last response"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 165
+              }
+            ]
+          }
+        ]
+      },
+      "description": "Sessions with a response in the last ten minutes. It does not follow the time range.",
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      }
+    },
+    {
+      "id": 11,
+      "title": "Limit forecast",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 7,
+        "y": 5,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "table",
+          "rawQueryText": "with l as (select account, kind, ts, percent, resets_at, strftime('%s', 'now') * 1000 as now, case kind when '5h' then 18000000 else 604800000 end as len from seat_samples ss where ts = (select max(ts) from seat_samples x where x.account = ss.account and x.kind = ss.kind) and ('__all__' in (${seat:sqlstring}) or cast(account as text) in (${seat:sqlstring}))) select 'Seat ' || account as \"Seat\", kind as \"Limit\", case when resets_at <= now then 0 else percent end as \"Now\", case when resets_at > now and ts > resets_at - len then min(100.0, percent * len * 1.0 / (ts - (resets_at - len))) end as \"At reset\", case when resets_at <= now then null when percent >= 100 then ts / 1000 when percent > 0 and (resets_at - len) + (ts - (resets_at - len)) * 100.0 / percent < resets_at then cast(((resets_at - len) + (ts - (resets_at - len)) * 100.0 / percent) / 1000 as int) end as \"Runs out\", resets_at / 1000 as \"Resets\", ts / 1000 as \"Read\" from l order by 1, 2",
+          "queryText": "with l as (select account, kind, ts, percent, resets_at, strftime('%s', 'now') * 1000 as now, case kind when '5h' then 18000000 else 604800000 end as len from seat_samples ss where ts = (select max(ts) from seat_samples x where x.account = ss.account and x.kind = ss.kind) and ('__all__' in (${seat:sqlstring}) or cast(account as text) in (${seat:sqlstring}))) select 'Seat ' || account as \"Seat\", kind as \"Limit\", case when resets_at <= now then 0 else percent end as \"Now\", case when resets_at > now and ts > resets_at - len then min(100.0, percent * len * 1.0 / (ts - (resets_at - len))) end as \"At reset\", case when resets_at <= now then null when percent >= 100 then ts / 1000 when percent > 0 and (resets_at - len) + (ts - (resets_at - len)) * 100.0 / percent < resets_at then cast(((resets_at - len) + (ts - (resets_at - len)) * 100.0 / percent) / 1000 as int) end as \"Runs out\", resets_at / 1000 as \"Resets\", ts / 1000 as \"Read\" from l order by 1, 2",
+          "timeColumns": [
+            "Runs out",
+            "Resets",
+            "Read"
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Seat"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 60
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Limit"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 58
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Now"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 100
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "yellow",
+                      "value": 70
+                    },
+                    {
+                      "color": "red",
+                      "value": 90
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 95
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "At reset"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percent"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "max",
+                "value": 100
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "yellow",
+                      "value": 70
+                    },
+                    {
+                      "color": "red",
+                      "value": 90
+                    }
+                  ]
+                }
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 95
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "description": "A straight line from the start of each limit's window through its latest reading. At reset: where that line ends. Runs out: when it reaches 100%, if that is before the reset. Read: when the reading was taken; a seat nobody uses is read less often. A limit that has reset since its reading shows 0.",
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      }
+    },
+    {
+      "id": 12,
+      "title": "Extra usage this month",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 19,
+        "y": 5,
+        "w": 5,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "table",
+          "rawQueryText": "select 'Seat ' || account as \"Seat\", used as \"Used\", monthly_limit as \"Limit\" from seat_extra se where ts = (select max(ts) from seat_extra x where x.account = se.account) and ('__all__' in (${seat:sqlstring}) or cast(account as text) in (${seat:sqlstring})) order by 1",
+          "queryText": "select 'Seat ' || account as \"Seat\", used as \"Used\", monthly_limit as \"Limit\" from seat_extra se where ts = (select max(ts) from seat_extra x where x.account = se.account) and ('__all__' in (${seat:sqlstring}) or cast(account as text) in (${seat:sqlstring})) order by 1",
+          "timeColumns": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Seat"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 70
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Used"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyUSD"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 95
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Limit"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyUSD"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      }
+    },
+    {
+      "id": 13,
+      "title": "Plan limits",
+      "type": "row",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 12,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 14,
+      "title": "Now",
+      "type": "bargauge",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 13,
+        "w": 8,
+        "h": 12
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "table",
+          "rawQueryText": "with l as (select account, kind, ts, percent, resets_at, strftime('%s', 'now') * 1000 as now from seat_samples ss where ts = (select max(ts) from seat_samples x where x.account = ss.account and x.kind = ss.kind) and ('__all__' in (${seat:sqlstring}) or cast(account as text) in (${seat:sqlstring}))) select 'Seat ' || account || ' · ' || kind || case when now - ts < 900000 then '' when now - ts < 7200000 then ' · read ' || ((now - ts) / 60000) || ' min ago' when now - ts < 172800000 then ' · read ' || ((now - ts) / 3600000) || ' h ago' else ' · read ' || ((now - ts) / 86400000) || ' d ago' end as name, case when resets_at <= now then 0 else percent end as percent from l order by account, kind",
+          "queryText": "with l as (select account, kind, ts, percent, resets_at, strftime('%s', 'now') * 1000 as now from seat_samples ss where ts = (select max(ts) from seat_samples x where x.account = ss.account and x.kind = ss.kind) and ('__all__' in (${seat:sqlstring}) or cast(account as text) in (${seat:sqlstring}))) select 'Seat ' || account || ' · ' || kind || case when now - ts < 900000 then '' when now - ts < 7200000 then ' · read ' || ((now - ts) / 60000) || ' min ago' when now - ts < 172800000 then ' · read ' || ((now - ts) / 3600000) || ' h ago' else ' · read ' || ((now - ts) / 86400000) || ' d ago' end as name, case when resets_at <= now then 0 else percent end as percent from l order by account, kind",
+          "timeColumns": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "thresholds",
+            "fixedColor": "blue"
+          },
+          "min": 0,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 70
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          },
+          "max": 100,
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "description": "The latest reading of each plan limit, per seat. A label says when a reading is more than 15 minutes old. A limit that has reset since its reading shows 0.",
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "color",
+        "showUnfilled": true,
+        "namePlacement": "left",
+        "sizing": "manual",
+        "minVizHeight": 16,
+        "maxVizHeight": 34,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true,
+          "limit": 25
+        }
+      }
+    },
+    {
+      "id": 15,
+      "title": "$limit limit",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 13,
+        "w": 16,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "time series",
+          "rawQueryText": "with r as (select account, ts, percent, resets_at from seat_samples where kind = '${limit}' and ('__all__' in (${seat:sqlstring}) or cast(account as text) in (${seat:sqlstring}))), last as (select account, ts, percent, resets_at from r x where ts = (select max(y.ts) from r y where y.account = x.account and y.ts <= $__to)), pts as (select (ts / max(600000, ($__to - $__from) / 500)) * max(600000, ($__to - $__from) / 500) as t, account, max(percent) as v from r where ts >= ($__from) and ts <= ($__to) group by 1, 2 union all select $__from, account, case when resets_at > $__from then percent else 0 end from r x where ts = (select max(y.ts) from r y where y.account = x.account and y.ts < $__from) union all select resets_at, account, 0 from last where resets_at > ts and resets_at >= $__from and resets_at <= $__to union all select $__to, account, case when resets_at > $__to then percent else 0 end from last) select t / 1000 as time, 'Seat ' || account as metric, max(v) as value from pts group by 1, 2 order by 1",
+          "queryText": "with r as (select account, ts, percent, resets_at from seat_samples where kind = '${limit}' and ('__all__' in (${seat:sqlstring}) or cast(account as text) in (${seat:sqlstring}))), last as (select account, ts, percent, resets_at from r x where ts = (select max(y.ts) from r y where y.account = x.account and y.ts <= $__to)), pts as (select (ts / max(600000, ($__to - $__from) / 500)) * max(600000, ($__to - $__from) / 500) as t, account, max(percent) as v from r where ts >= ($__from) and ts <= ($__to) group by 1, 2 union all select $__from, account, case when resets_at > $__from then percent else 0 end from r x where ts = (select max(y.ts) from r y where y.account = x.account and y.ts < $__from) union all select resets_at, account, 0 from last where resets_at > ts and resets_at >= $__from and resets_at <= $__to union all select $__to, account, case when resets_at > $__to then percent else 0 end from last) select t / 1000 as time, 'Seat ' || account as metric, max(v) as value from pts group by 1, 2 order by 1",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "displayName": "${__field.labels.metric}",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0,
+          "max": 100,
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "green",
+                "value": null
+              },
+              {
+                "color": "yellow",
+                "value": 70
+              },
+              {
+                "color": "red",
+                "value": 90
+              }
+            ]
+          },
+          "custom": {
+            "drawStyle": "line",
+            "lineInterpolation": "stepAfter",
+            "lineWidth": 2,
+            "fillOpacity": 0,
+            "showPoints": "never",
+            "spanNulls": true,
+            "thresholdsStyle": {
+              "mode": "dashed"
+            }
+          },
+          "unit": "percent"
+        },
+        "overrides": []
+      },
+      "description": "This limit over the range, one line per seat. A seat with no new reading keeps its last one until that limit resets, then shows 0. Dashed lines mark 70% and 90%.",
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "right",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "repeat": "limit",
+      "repeatDirection": "v"
+    },
+    {
+      "id": 16,
+      "title": "Supervisor",
+      "type": "row",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 25,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 17,
+      "title": "How well your replies keep agents busy",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 26,
+        "w": 14,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "table",
+          "rawQueryText": "with p as (select p.session_id, p.ts, lead(p.ts) over (partition by p.session_id order by p.ts) as nxt from prompts p join sessions s using (session_id) where p.kind = 'prompt' and p.ts >= ($__from) and p.ts <= ($__to) and s.entrypoint = 'cli' and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring})))), pr as (select ts, (select max(m.ts) from messages m where m.session_id = p.session_id and m.sidechain = 0 and m.ts > p.ts and m.ts < p.nxt) as last, nxt from p where nxt is not null), x as (select (last - ts) / 1000.0 as run, (nxt - last) / 1000.0 as wait from pr where last is not null), n as (select (select avg(run) from (select run, row_number() over (order by run) as rn, count(*) over () as c from x) where rn in ((c + 1) / 2, (c + 2) / 2)) as nt, (select avg(wait) from (select wait, row_number() over (order by wait) as rn, count(*) over () as c from (select wait from x where wait < 180)) where rn in ((c + 1) / 2, (c + 2) / 2)) as it) select (nt + it) / nullif(it, 0) as \"Fan-out\", nt as \"Agent run per prompt\", it as \"Your reply when present\", (select 1 - sum(wait < 180) * 1.0 / count(*) from x) as \"Replies after 3+ min\", (select sum(run >= 300) * 1.0 / count(*) from x) as \"Long runs\", (select sum(min(wait, 3600)) / (sum(min(wait, 3600)) + sum(run)) from x) as \"Agent time waiting on you\" from n",
+          "queryText": "with p as (select p.session_id, p.ts, lead(p.ts) over (partition by p.session_id order by p.ts) as nxt from prompts p join sessions s using (session_id) where p.kind = 'prompt' and p.ts >= ($__from) and p.ts <= ($__to) and s.entrypoint = 'cli' and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring})))), pr as (select ts, (select max(m.ts) from messages m where m.session_id = p.session_id and m.sidechain = 0 and m.ts > p.ts and m.ts < p.nxt) as last, nxt from p where nxt is not null), x as (select (last - ts) / 1000.0 as run, (nxt - last) / 1000.0 as wait from pr where last is not null), n as (select (select avg(run) from (select run, row_number() over (order by run) as rn, count(*) over () as c from x) where rn in ((c + 1) / 2, (c + 2) / 2)) as nt, (select avg(wait) from (select wait, row_number() over (order by wait) as rn, count(*) over () as c from (select wait from x where wait < 180)) where rn in ((c + 1) / 2, (c + 2) / 2)) as it) select (nt + it) / nullif(it, 0) as \"Fan-out\", nt as \"Agent run per prompt\", it as \"Your reply when present\", (select 1 - sum(wait < 180) * 1.0 / count(*) from x) as \"Replies after 3+ min\", (select sum(run >= 300) * 1.0 / count(*) from x) as \"Long runs\", (select sum(min(wait, 3600)) / (sum(min(wait, 3600)) + sum(run)) from x) as \"Agent time waiting on you\" from n",
+          "timeColumns": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          },
+          "decimals": 1
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Fan-out"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Agent run per prompt"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Your reply when present"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "s"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Replies after 3+ min"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Long runs"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Agent time waiting on you"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              }
+            ]
+          }
+        ]
+      },
+      "description": "Interactive sessions only. A run is from a typed prompt to the last response before the next prompt. A reply counts as present when it comes within 3 minutes. Long runs take 5 minutes or more.",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "vertical"
+      }
+    },
+    {
+      "id": 18,
+      "title": "How sessions start",
+      "type": "bargauge",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 14,
+        "y": 26,
+        "w": 5,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "table",
+          "rawQueryText": "select coalesce(nullif(s.entrypoint, ''), 'unknown') as entry, count(distinct m.session_id) as sessions from message_hours m left join sessions s using (session_id) where m.h >= ($__from) / 3600000 and m.h <= ($__to) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by 1 order by 2 desc",
+          "queryText": "select coalesce(nullif(s.entrypoint, ''), 'unknown') as entry, count(distinct m.session_id) as sessions from message_hours m left join sessions s using (session_id) where m.h >= ($__from) / 3600000 and m.h <= ($__to) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by 1 order by 2 desc",
+          "timeColumns": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "min": 0,
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "description": "cli: you started it. sdk-cli: another program did.",
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "color",
+        "showUnfilled": true,
+        "namePlacement": "left",
+        "sizing": "manual",
+        "minVizHeight": 16,
+        "maxVizHeight": 34,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true,
+          "limit": 25
+        }
+      }
+    },
+    {
+      "id": 19,
+      "title": "Context pressure",
+      "type": "bargauge",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 19,
+        "y": 26,
+        "w": 5,
+        "h": 5
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "table",
+          "rawQueryText": "with pk as (select m.session_id, max(m.context) as c from message_hours m left join sessions s using (session_id) where m.h >= ($__from) / 3600000 and m.h <= ($__to) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) and m.sidechain = 0 group by 1) select case when c < 200000 then '< 200K' when c < 400000 then '200–400K' when c < 600000 then '400–600K' when c < 800000 then '600–800K' else '800K +' end as peak, count(*) as sessions from pk where c > 0 group by 1 order by min(c)",
+          "queryText": "with pk as (select m.session_id, max(m.context) as c from message_hours m left join sessions s using (session_id) where m.h >= ($__from) / 3600000 and m.h <= ($__to) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) and m.sidechain = 0 group by 1) select case when c < 200000 then '< 200K' when c < 400000 then '200–400K' when c < 600000 then '400–600K' when c < 800000 then '600–800K' else '800K +' end as peak, count(*) as sessions from pk where c > 0 group by 1 order by min(c)",
+          "timeColumns": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          },
+          "min": 0,
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "description": "Sessions by their peak context size.",
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "color",
+        "showUnfilled": true,
+        "namePlacement": "left",
+        "sizing": "manual",
+        "minVizHeight": 16,
+        "maxVizHeight": 34,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true,
+          "limit": 25
+        }
+      }
+    },
+    {
+      "id": 20,
+      "title": "Spend",
+      "type": "row",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 31,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 21,
+      "title": "Spend by model",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 32,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "time series",
+          "rawQueryText": "select (m.h * 3600 / ${bucket}) * ${bucket} as time, replace(m.model, 'claude-', '') as metric, sum(m.cost) as value from message_hours m left join sessions s using (session_id) where m.h >= ($__from) / 3600000 and m.h <= ($__to) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by 1, 2 order by 1",
+          "queryText": "select (m.h * 3600 / ${bucket}) * ${bucket} as time, replace(m.model, 'claude-', '') as metric, sum(m.cost) as value from message_hours m left join sessions s using (session_id) where m.h >= ($__from) / 3600000 and m.h <= ($__to) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by 1, 2 order by 1",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 0,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0,
+          "displayName": "${__field.labels.metric}",
+          "unit": "currencyUSD"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "table",
+          "placement": "right",
+          "showLegend": true,
+          "calcs": [
+            "sum"
+          ],
+          "sortBy": "Total",
+          "sortDesc": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 22,
+      "title": "Spend by project",
+      "type": "bargauge",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 32,
+        "w": 7,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "table",
+          "rawQueryText": "select coalesce(s.project, 'unknown') as project, sum(m.cost) as spend from message_hours m left join sessions s using (session_id) where m.h >= ($__from) / 3600000 and m.h <= ($__to) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by 1 order by 2 desc limit 12",
+          "queryText": "select coalesce(s.project, 'unknown') as project, sum(m.cost) as spend from message_hours m left join sessions s using (session_id) where m.h >= ($__from) / 3600000 and m.h <= ($__to) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by 1 order by 2 desc limit 12",
+          "timeColumns": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          },
+          "min": 0,
+          "unit": "currencyUSD"
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "color",
+        "showUnfilled": true,
+        "namePlacement": "left",
+        "sizing": "manual",
+        "minVizHeight": 16,
+        "maxVizHeight": 34,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true,
+          "limit": 25
+        }
+      }
+    },
+    {
+      "id": 23,
+      "title": "Spend by seat",
+      "type": "bargauge",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 19,
+        "y": 32,
+        "w": 5,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "table",
+          "rawQueryText": "select coalesce('Seat ' || a.n, 'Unknown') as seat, sum(m.cost) as spend from message_hours m left join sessions s using (session_id) left join accounts a on a.uuid = s.account where m.h >= ($__from) / 3600000 and m.h <= ($__to) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by 1 order by 1",
+          "queryText": "select coalesce('Seat ' || a.n, 'Unknown') as seat, sum(m.cost) as spend from message_hours m left join sessions s using (session_id) left join accounts a on a.uuid = s.account where m.h >= ($__from) / 3600000 and m.h <= ($__to) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by 1 order by 1",
+          "timeColumns": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          },
+          "min": 0,
+          "unit": "currencyUSD"
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "color",
+        "showUnfilled": true,
+        "namePlacement": "left",
+        "sizing": "manual",
+        "minVizHeight": 16,
+        "maxVizHeight": 34,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true,
+          "limit": 25
+        }
+      }
+    },
+    {
+      "id": 24,
+      "title": "Tokens",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 41,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "time series",
+          "rawQueryText": "select (m.h * 3600 / ${bucket}) * ${bucket} as time, sum(m.input) as \"Input\", sum(m.output) as \"Output\", sum(m.cache_read) as \"Cache read\", sum(m.cache_5m + m.cache_1h) as \"Cache write\" from message_hours m left join sessions s using (session_id) where m.h >= ($__from) / 3600000 and m.h <= ($__to) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by 1 order by 1",
+          "queryText": "select (m.h * 3600 / ${bucket}) * ${bucket} as time, sum(m.input) as \"Input\", sum(m.output) as \"Output\", sum(m.cache_read) as \"Cache read\", sum(m.cache_5m + m.cache_1h) as \"Cache write\" from message_hours m left join sessions s using (session_id) where m.h >= ($__from) / 3600000 and m.h <= ($__to) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by 1 order by 1",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 0,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0,
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 25,
+      "title": "Cache hit rate",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 41,
+        "w": 12,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "time series",
+          "rawQueryText": "select (m.h * 3600 / ${bucket}) * ${bucket} as time, sum(m.cache_read) * 1.0 / nullif(sum(m.input + m.cache_read + m.cache_5m + m.cache_1h), 0) as \"Cache hit rate\" from message_hours m left join sessions s using (session_id) where m.h >= ($__from) / 3600000 and m.h <= ($__to) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by 1 order by 1",
+          "queryText": "select (m.h * 3600 / ${bucket}) * ${bucket} as time, sum(m.cache_read) * 1.0 / nullif(sum(m.input + m.cache_read + m.cache_5m + m.cache_1h), 0) as \"Cache hit rate\" from message_hours m left join sessions s using (session_id) where m.h >= ($__from) / 3600000 and m.h <= ($__to) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by 1 order by 1",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": true
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0,
+          "max": 1,
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 26,
+      "title": "Sessions",
+      "type": "row",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 49,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 27,
+      "title": "Costliest sessions",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 50,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "table",
+          "rawQueryText": "select coalesce(s.title, substr(m.session_id, 1, 8)) as \"Session\", coalesce(s.project, 'unknown') as \"Project\", a.n as \"Seat\", sum(m.cost) as \"Cost\", (select sum(u.duration_ms) / 3600000.0 from turns u where u.session_id = m.session_id and u.ts >= ($__from) and u.ts <= ($__to)) as \"Agent time\", sum(m.output) as \"Output tokens\", max(m.context) as \"Peak context\", max(m.last) / 1000 as \"Last active\", 'claude --resume ' || m.session_id as \"Resume\" from message_hours m left join sessions s using (session_id) left join accounts a on a.uuid = s.account where m.h >= ($__from) / 3600000 and m.h <= ($__to) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by m.session_id order by 4 desc limit 50",
+          "queryText": "select coalesce(s.title, substr(m.session_id, 1, 8)) as \"Session\", coalesce(s.project, 'unknown') as \"Project\", a.n as \"Seat\", sum(m.cost) as \"Cost\", (select sum(u.duration_ms) / 3600000.0 from turns u where u.session_id = m.session_id and u.ts >= ($__from) and u.ts <= ($__to)) as \"Agent time\", sum(m.output) as \"Output tokens\", max(m.context) as \"Peak context\", max(m.last) / 1000 as \"Last active\", 'claude --resume ' || m.session_id as \"Resume\" from message_hours m left join sessions s using (session_id) left join accounts a on a.uuid = s.account where m.h >= ($__from) / 3600000 and m.h <= ($__to) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by m.session_id order by 4 desc limit 50",
+          "timeColumns": [
+            "Last active"
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Seat"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 60
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Project"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 190
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Cost"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyUSD"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Last active"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 165
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Agent time"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: h"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.width",
+                "value": 105
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Output tokens"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "custom.width",
+                "value": 125
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Peak context"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              },
+              {
+                "id": "custom.width",
+                "value": 115
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Resume"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 250
+              }
+            ]
+          }
+        ]
+      },
+      "description": "Ranked by spend in the range. Copy the Resume cell to reopen a session.",
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true,
+        "sortBy": [
+          {
+            "displayName": "Cost",
+            "desc": true
+          }
+        ]
+      }
+    },
+    {
+      "id": 28,
+      "title": "Recent sessions",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 59,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "table",
+          "rawQueryText": "select coalesce(s.title, substr(m.session_id, 1, 8)) as \"Session\", coalesce(s.project, 'unknown') as \"Project\", a.n as \"Seat\", coalesce(s.branch, '') as \"Branch\", sum(m.cost) as \"Cost\", coalesce(s.lines_added, 0) as \"Added\", coalesce(s.lines_removed, 0) as \"Removed\", (select count(*) from tool_calls t where t.session_id = m.session_id and t.ts >= ($__from) and t.ts <= ($__to)) as \"Tool calls\", (select count(*) from events e where e.session_id = m.session_id and e.kind = 'compaction') as \"Compactions\", min(m.first) / 1000 as \"First active\", max(m.last) / 1000 as \"Last active\" from message_hours m left join sessions s using (session_id) left join accounts a on a.uuid = s.account where m.h >= ($__from) / 3600000 and m.h <= ($__to) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by m.session_id having sum(m.sidechain = 0) > 0 order by max(m.last) desc limit 60",
+          "queryText": "select coalesce(s.title, substr(m.session_id, 1, 8)) as \"Session\", coalesce(s.project, 'unknown') as \"Project\", a.n as \"Seat\", coalesce(s.branch, '') as \"Branch\", sum(m.cost) as \"Cost\", coalesce(s.lines_added, 0) as \"Added\", coalesce(s.lines_removed, 0) as \"Removed\", (select count(*) from tool_calls t where t.session_id = m.session_id and t.ts >= ($__from) and t.ts <= ($__to)) as \"Tool calls\", (select count(*) from events e where e.session_id = m.session_id and e.kind = 'compaction') as \"Compactions\", min(m.first) / 1000 as \"First active\", max(m.last) / 1000 as \"Last active\" from message_hours m left join sessions s using (session_id) left join accounts a on a.uuid = s.account where m.h >= ($__from) / 3600000 and m.h <= ($__to) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by m.session_id having sum(m.sidechain = 0) > 0 order by max(m.last) desc limit 60",
+          "timeColumns": [
+            "First active",
+            "Last active"
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Seat"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 60
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Project"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 190
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Cost"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "currencyUSD"
+              },
+              {
+                "id": "decimals",
+                "value": 2
+              },
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Last active"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 165
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Branch"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 200
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Added"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Removed"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 85
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Tool calls"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Compactions"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 105
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "First active"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 165
+              }
+            ]
+          }
+        ]
+      },
+      "description": "The 60 sessions active most recently in the range.",
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      }
+    },
+    {
+      "id": 29,
+      "title": "Rhythm",
+      "type": "row",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 68,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 30,
+      "title": "Prompts and commands",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 69,
+        "w": 6,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "time series",
+          "rawQueryText": "select (p.ts / 1000 / ${bucket}) * ${bucket} as time, sum(p.kind = 'prompt') as \"Prompts\", sum(p.kind = 'command') as \"Commands\" from prompts p left join sessions s using (session_id) where p.ts >= ($__from) and p.ts <= ($__to) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by 1 order by 1",
+          "queryText": "select (p.ts / 1000 / ${bucket}) * ${bucket} as time, sum(p.kind = 'prompt') as \"Prompts\", sum(p.kind = 'command') as \"Commands\" from prompts p left join sessions s using (session_id) where p.ts >= ($__from) and p.ts <= ($__to) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by 1 order by 1",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 0,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0,
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 31,
+      "title": "Active sessions",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 69,
+        "w": 6,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "time series",
+          "rawQueryText": "select (m.h * 3600 / ${bucket}) * ${bucket} as time, count(distinct m.session_id) as \"Sessions\" from message_hours m left join sessions s using (session_id) where m.h >= ($__from) / 3600000 and m.h <= ($__to) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) and m.sidechain = 0 group by 1 order by 1",
+          "queryText": "select (m.h * 3600 / ${bucket}) * ${bucket} as time, count(distinct m.session_id) as \"Sessions\" from message_hours m left join sessions s using (session_id) where m.h >= ($__from) / 3600000 and m.h <= ($__to) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) and m.sidechain = 0 group by 1 order by 1",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 0,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0,
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 32,
+      "title": "Agent time",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 69,
+        "w": 6,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "time series",
+          "rawQueryText": "select (t.ts / 1000 / ${bucket}) * ${bucket} as time, sum(t.duration_ms) / 3600000.0 as \"Agent time\" from turns t left join sessions s using (session_id) where t.ts >= ($__from) and t.ts <= ($__to) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by 1 order by 1",
+          "queryText": "select (t.ts / 1000 / ${bucket}) * ${bucket} as time, sum(t.duration_ms) / 3600000.0 as \"Agent time\" from turns t left join sessions s using (session_id) where t.ts >= ($__from) and t.ts <= ($__to) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by 1 order by 1",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 0,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0,
+          "unit": "suffix: h"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 33,
+      "title": "Tool calls per prompt",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 69,
+        "w": 6,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "time series",
+          "rawQueryText": "with t as (select (t.ts / 1000 / ${bucket}) * ${bucket} as time, count(*) as n from tool_calls t left join sessions s using (session_id) where t.ts >= ($__from) and t.ts <= ($__to) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by 1), p as (select (p.ts / 1000 / ${bucket}) * ${bucket} as time, count(*) as n from prompts p left join sessions s using (session_id) where p.kind = 'prompt' and p.ts >= ($__from) and p.ts <= ($__to) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by 1) select p.time as time, t.n * 1.0 / p.n as \"Tool calls per prompt\" from p join t using (time) order by 1",
+          "queryText": "with t as (select (t.ts / 1000 / ${bucket}) * ${bucket} as time, count(*) as n from tool_calls t left join sessions s using (session_id) where t.ts >= ($__from) and t.ts <= ($__to) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by 1), p as (select (p.ts / 1000 / ${bucket}) * ${bucket} as time, count(*) as n from prompts p left join sessions s using (session_id) where p.kind = 'prompt' and p.ts >= ($__from) and p.ts <= ($__to) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by 1) select p.time as time, t.n * 1.0 / p.n as \"Tool calls per prompt\" from p join t using (time) order by 1",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": true
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0,
+          "decimals": 1,
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 34,
+      "title": "When you prompt",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 77,
+        "w": 24,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "table",
+          "rawQueryText": "select case d when 0 then 'Sun' when 1 then 'Mon' when 2 then 'Tue' when 3 then 'Wed' when 4 then 'Thu' when 5 then 'Fri' else 'Sat' end as \"Day\", sum(h = 0) as \"00\", sum(h = 1) as \"01\", sum(h = 2) as \"02\", sum(h = 3) as \"03\", sum(h = 4) as \"04\", sum(h = 5) as \"05\", sum(h = 6) as \"06\", sum(h = 7) as \"07\", sum(h = 8) as \"08\", sum(h = 9) as \"09\", sum(h = 10) as \"10\", sum(h = 11) as \"11\", sum(h = 12) as \"12\", sum(h = 13) as \"13\", sum(h = 14) as \"14\", sum(h = 15) as \"15\", sum(h = 16) as \"16\", sum(h = 17) as \"17\", sum(h = 18) as \"18\", sum(h = 19) as \"19\", sum(h = 20) as \"20\", sum(h = 21) as \"21\", sum(h = 22) as \"22\", sum(h = 23) as \"23\" from (select cast(strftime('%w', p.ts / 1000, 'unixepoch', 'localtime') as int) as d, cast(strftime('%H', p.ts / 1000, 'unixepoch', 'localtime') as int) as h from prompts p left join sessions s using (session_id) where p.kind = 'prompt' and p.ts >= ($__from) and p.ts <= ($__to) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring})))) group by d order by (d + 6) % 7",
+          "queryText": "select case d when 0 then 'Sun' when 1 then 'Mon' when 2 then 'Tue' when 3 then 'Wed' when 4 then 'Thu' when 5 then 'Fri' else 'Sat' end as \"Day\", sum(h = 0) as \"00\", sum(h = 1) as \"01\", sum(h = 2) as \"02\", sum(h = 3) as \"03\", sum(h = 4) as \"04\", sum(h = 5) as \"05\", sum(h = 6) as \"06\", sum(h = 7) as \"07\", sum(h = 8) as \"08\", sum(h = 9) as \"09\", sum(h = 10) as \"10\", sum(h = 11) as \"11\", sum(h = 12) as \"12\", sum(h = 13) as \"13\", sum(h = 14) as \"14\", sum(h = 15) as \"15\", sum(h = 16) as \"16\", sum(h = 17) as \"17\", sum(h = 18) as \"18\", sum(h = 19) as \"19\", sum(h = 20) as \"20\", sum(h = 21) as \"21\", sum(h = 22) as \"22\", sum(h = 23) as \"23\" from (select cast(strftime('%w', p.ts / 1000, 'unixepoch', 'localtime') as int) as d, cast(strftime('%H', p.ts / 1000, 'unixepoch', 'localtime') as int) as h from prompts p left join sessions s using (session_id) where p.kind = 'prompt' and p.ts >= ($__from) and p.ts <= ($__to) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring})))) group by d order by (d + 6) % 7",
+          "timeColumns": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "continuous-BlPu"
+          },
+          "min": 0,
+          "custom": {
+            "align": "center",
+            "cellOptions": {
+              "type": "color-background",
+              "mode": "basic"
+            },
+            "minWidth": 30
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Day"
+            },
+            "properties": [
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "auto"
+                }
+              },
+              {
+                "id": "custom.width",
+                "value": 60
+              },
+              {
+                "id": "custom.align",
+                "value": "left"
+              }
+            ]
+          }
+        ]
+      },
+      "description": "Prompts by weekday and hour of the day, in the time zone of the Grafana server.",
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      }
+    },
+    {
+      "id": 35,
+      "title": "Pull requests",
+      "type": "row",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 86,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 36,
+      "title": "Merged per week",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 87,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "time series",
+          "rawQueryText": "select ((merged / 1000 - 345600) / 604800) * 604800 + 345600 as time, sum(claude = 1) as \"Says Claude Code\", sum(claude = 0) as \"Other\" from prs where role = 'author' and merged >= ($__from) and merged <= ($__to) group by 1 order by 1",
+          "queryText": "select ((merged / 1000 - 345600) / 604800) * 604800 + 345600 as time, sum(claude = 1) as \"Says Claude Code\", sum(claude = 0) as \"Other\" from prs where role = 'author' and merged >= ($__from) and merged <= ($__to) group by 1 order by 1",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 0,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0,
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "description": "PRs you wrote. Says Claude Code: the description names Claude Code or has a Co-Authored-By: Claude line.",
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 37,
+      "title": "Median time to merge per week",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 87,
+        "w": 6,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "time series",
+          "rawQueryText": "with d as (select ((merged / 1000 - 345600) / 604800) * 604800 + 345600 as time, (merged - created) / 3600000.0 as h from prs where role = 'author' and merged >= ($__from) and merged <= ($__to)), r as (select time, h, row_number() over (partition by time order by h) as rn, count(*) over (partition by time) as c from d) select time, avg(h) as \"Median time to merge\" from r where rn in ((c + 1) / 2, (c + 2) / 2) group by time order by time",
+          "queryText": "with d as (select ((merged / 1000 - 345600) / 604800) * 604800 + 345600 as time, (merged - created) / 3600000.0 as h from prs where role = 'author' and merged >= ($__from) and merged <= ($__to)), r as (select time, h, row_number() over (partition by time order by h) as rn, count(*) over (partition by time) as c from d) select time, avg(h) as \"Median time to merge\" from r where rn in ((c + 1) / 2, (c + 2) / 2) group by time order by time",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": true
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0,
+          "unit": "suffix: h"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 38,
+      "title": "Org share that says Claude Code",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 14,
+        "y": 87,
+        "w": 5,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "time series",
+          "rawQueryText": "select week / 1000 as time, merged_claude * 1.0 / merged as \"Claude Code share\" from org_weeks where week >= ($__from) and week <= ($__to) and merged > 0 order by 1",
+          "queryText": "select week / 1000 as time, merged_claude * 1.0 / merged as \"Claude Code share\" from org_weeks where week >= ($__from) and week <= ($__to) and merged > 0 order by 1",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "line",
+            "lineWidth": 2,
+            "fillOpacity": 10,
+            "showPoints": "never",
+            "spanNulls": true
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0,
+          "max": 1,
+          "unit": "percentunit"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 39,
+      "title": "Merge times",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 19,
+        "y": 87,
+        "w": 5,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "table",
+          "rawQueryText": "select (select avg(v) from (select v, row_number() over (order by v) as rn, count(*) over () as c from (select (merged - created) / 3600000.0 as v from prs where role = 'author' and merged >= ($__from) and merged <= ($__to) ) where v is not null and v >= 0) where rn in ((c + 1) / 2, (c + 2) / 2)) as \"Opened to merged\", (select avg(v) from (select v, row_number() over (order by v) as rn, count(*) over () as c from (select (merged - coalesce(ready, created)) / 3600000.0 as v from prs where role = 'author' and merged >= ($__from) and merged <= ($__to) ) where v is not null and v >= 0) where rn in ((c + 1) / 2, (c + 2) / 2)) as \"Ready to merged\", (select avg(v) from (select v, row_number() over (order by v) as rn, count(*) over () as c from (select (first_review - coalesce(ready, created)) / 3600000.0 as v from prs where role = 'author' and merged >= ($__from) and merged <= ($__to) ) where v is not null and v >= 0) where rn in ((c + 1) / 2, (c + 2) / 2)) as \"To first review\"",
+          "queryText": "select (select avg(v) from (select v, row_number() over (order by v) as rn, count(*) over () as c from (select (merged - created) / 3600000.0 as v from prs where role = 'author' and merged >= ($__from) and merged <= ($__to) ) where v is not null and v >= 0) where rn in ((c + 1) / 2, (c + 2) / 2)) as \"Opened to merged\", (select avg(v) from (select v, row_number() over (order by v) as rn, count(*) over () as c from (select (merged - coalesce(ready, created)) / 3600000.0 as v from prs where role = 'author' and merged >= ($__from) and merged <= ($__to) ) where v is not null and v >= 0) where rn in ((c + 1) / 2, (c + 2) / 2)) as \"Ready to merged\", (select avg(v) from (select v, row_number() over (order by v) as rn, count(*) over () as c from (select (first_review - coalesce(ready, created)) / 3600000.0 as v from prs where role = 'author' and merged >= ($__from) and merged <= ($__to) ) where v is not null and v >= 0) where rn in ((c + 1) / 2, (c + 2) / 2)) as \"To first review\"",
+          "timeColumns": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "decimals": 1,
+          "unit": "suffix: h"
+        },
+        "overrides": []
+      },
+      "description": "Medians for PRs you wrote that merged in the range.",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "horizontal"
+      }
+    },
+    {
+      "id": 40,
+      "title": "Merged PRs, two years",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 95,
+        "w": 24,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "time series",
+          "rawQueryText": "select ((merged / 1000 - 345600) / 604800) * 604800 + 345600 as time, sum(claude = 1) as \"Says Claude Code\", sum(claude = 0) as \"Other\" from prs where role = 'author' and merged >= ($__from) and merged <= ($__to) group by 1 order by 1",
+          "queryText": "select ((merged / 1000 - 345600) / 604800) * 604800 + 345600 as time, sum(claude = 1) as \"Says Claude Code\", sum(claude = 0) as \"Other\" from prs where role = 'author' and merged >= ($__from) and merged <= ($__to) group by 1 order by 1",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 0,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0,
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "description": "Per week, whatever the time range at the top.",
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "timeFrom": "2y"
+    },
+    {
+      "id": 41,
+      "title": "Open",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 102,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "table",
+          "rawQueryText": "select substr(repo, instr(repo, '/') + 1) || '#' || number as \"PR\", title as \"Title\", case when draft then 'draft' else 'ready' end as \"State\", reviews as \"Reviews\", created / 1000 as \"Opened\", url from prs where role = 'author' and state = 'OPEN' order by created desc limit 60",
+          "queryText": "select substr(repo, instr(repo, '/') + 1) || '#' || number as \"PR\", title as \"Title\", case when draft then 'draft' else 'ready' end as \"State\", reviews as \"Reviews\", created / 1000 as \"Opened\", url from prs where role = 'author' and state = 'OPEN' order by created desc limit 60",
+          "timeColumns": [
+            "Opened"
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "PR"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open",
+                    "url": "${__data.fields.url}",
+                    "targetBlank": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "PR"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 230
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "State"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 70
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Reviews"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Opened"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "url": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 42,
+      "title": "Merged in the range",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 102,
+        "w": 12,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "table",
+          "rawQueryText": "select substr(repo, instr(repo, '/') + 1) || '#' || number as \"PR\", title as \"Title\", (merged - created) / 3600000.0 as \"To merge\", merged / 1000 as \"Merged\", url from prs where role = 'author' and merged >= ($__from) and merged <= ($__to) order by merged desc limit 100",
+          "queryText": "select substr(repo, instr(repo, '/') + 1) || '#' || number as \"PR\", title as \"Title\", (merged - created) / 3600000.0 as \"To merge\", merged / 1000 as \"Merged\", url from prs where role = 'author' and merged >= ($__from) and merged <= ($__to) order by merged desc limit 100",
+          "timeColumns": [
+            "Merged"
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "PR"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open",
+                    "url": "${__data.fields.url}",
+                    "targetBlank": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "PR"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 230
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "To merge"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "suffix: h"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.width",
+                "value": 100
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Merged"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "url": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 43,
+      "title": "Tools",
+      "type": "row",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 111,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 44,
+      "title": "Top tools",
+      "type": "bargauge",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 112,
+        "w": 6,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "table",
+          "rawQueryText": "select t.name, count(*) as calls from tool_calls t left join sessions s using (session_id) where t.ts >= ($__from) and t.ts <= ($__to) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by 1 order by 2 desc limit 12",
+          "queryText": "select t.name, count(*) as calls from tool_calls t left join sessions s using (session_id) where t.ts >= ($__from) and t.ts <= ($__to) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by 1 order by 2 desc limit 12",
+          "timeColumns": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "min": 0,
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "color",
+        "showUnfilled": true,
+        "namePlacement": "left",
+        "sizing": "manual",
+        "minVizHeight": 16,
+        "maxVizHeight": 34,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true,
+          "limit": 25
+        }
+      }
+    },
+    {
+      "id": 45,
+      "title": "Shell commands",
+      "type": "bargauge",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 6,
+        "y": 112,
+        "w": 6,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "table",
+          "rawQueryText": "select t.detail, count(*) as calls from tool_calls t left join sessions s using (session_id) where t.ts >= ($__from) and t.ts <= ($__to) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) and t.name = 'Bash' and t.detail is not null group by 1 order by 2 desc limit 12",
+          "queryText": "select t.detail, count(*) as calls from tool_calls t left join sessions s using (session_id) where t.ts >= ($__from) and t.ts <= ($__to) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) and t.name = 'Bash' and t.detail is not null group by 1 order by 2 desc limit 12",
+          "timeColumns": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          },
+          "min": 0,
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "description": "The first command of each Bash call.",
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "color",
+        "showUnfilled": true,
+        "namePlacement": "left",
+        "sizing": "manual",
+        "minVizHeight": 16,
+        "maxVizHeight": 34,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true,
+          "limit": 25
+        }
+      }
+    },
+    {
+      "id": 46,
+      "title": "MCP servers",
+      "type": "bargauge",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 112,
+        "w": 6,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "table",
+          "rawQueryText": "select t.detail, count(*) as calls from tool_calls t left join sessions s using (session_id) where t.ts >= ($__from) and t.ts <= ($__to) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) and t.name like 'mcp__%' group by 1 order by 2 desc limit 12",
+          "queryText": "select t.detail, count(*) as calls from tool_calls t left join sessions s using (session_id) where t.ts >= ($__from) and t.ts <= ($__to) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) and t.name like 'mcp__%' group by 1 order by 2 desc limit 12",
+          "timeColumns": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "orange"
+          },
+          "min": 0,
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "color",
+        "showUnfilled": true,
+        "namePlacement": "left",
+        "sizing": "manual",
+        "minVizHeight": 16,
+        "maxVizHeight": 34,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true,
+          "limit": 25
+        }
+      }
+    },
+    {
+      "id": 47,
+      "title": "Skills",
+      "type": "bargauge",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 18,
+        "y": 112,
+        "w": 6,
+        "h": 10
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "table",
+          "rawQueryText": "select t.detail, count(*) as calls from tool_calls t left join sessions s using (session_id) where t.ts >= ($__from) and t.ts <= ($__to) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) and t.name = 'Skill' and t.detail is not null group by 1 order by 2 desc limit 12",
+          "queryText": "select t.detail, count(*) as calls from tool_calls t left join sessions s using (session_id) where t.ts >= ($__from) and t.ts <= ($__to) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) and t.name = 'Skill' and t.detail is not null group by 1 order by 2 desc limit 12",
+          "timeColumns": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          },
+          "min": 0,
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "orientation": "horizontal",
+        "displayMode": "basic",
+        "valueMode": "color",
+        "showUnfilled": true,
+        "namePlacement": "left",
+        "sizing": "manual",
+        "minVizHeight": 16,
+        "maxVizHeight": 34,
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": true,
+          "limit": 25
+        }
+      }
+    },
+    {
+      "id": 48,
+      "title": "Failing tools",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 122,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "table",
+          "rawQueryText": "select t.name as \"Tool\", count(*) as \"Calls\", sum(t.is_error) as \"Errors\", sum(t.is_error) * 1.0 / count(*) as \"Error rate\" from tool_calls t left join sessions s using (session_id) where t.ts >= ($__from) and t.ts <= ($__to) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by 1 having sum(t.is_error) > 0 order by 3 desc limit 20",
+          "queryText": "select t.name as \"Tool\", count(*) as \"Calls\", sum(t.is_error) as \"Errors\", sum(t.is_error) * 1.0 / count(*) as \"Error rate\" from tool_calls t left join sessions s using (session_id) where t.ts >= ($__from) and t.ts <= ($__to) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by 1 having sum(t.is_error) > 0 order by 3 desc limit 20",
+          "timeColumns": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Error rate"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "percentunit"
+              },
+              {
+                "id": "decimals",
+                "value": 1
+              },
+              {
+                "id": "custom.cellOptions",
+                "value": {
+                  "type": "gauge",
+                  "mode": "basic",
+                  "valueDisplayMode": "text"
+                }
+              },
+              {
+                "id": "max",
+                "value": 1
+              },
+              {
+                "id": "min",
+                "value": 0
+              },
+              {
+                "id": "color",
+                "value": {
+                  "mode": "fixed",
+                  "fixedColor": "red"
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Calls"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 80
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Errors"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 75
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      }
+    },
+    {
+      "id": 49,
+      "title": "Trouble",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 122,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "time series",
+          "rawQueryText": "select (t.ts / 1000 / ${bucket}) * ${bucket} as time, 'Tool errors' as metric, sum(t.is_error) as value from tool_calls t left join sessions s using (session_id) where t.ts >= ($__from) and t.ts <= ($__to) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by 1 having sum(t.is_error) > 0 union all select (e.ts / 1000 / ${bucket}) * ${bucket}, case e.kind when 'compaction' then 'Compactions' when 'api_error' then 'API errors' else e.kind end, count(*) from events e left join sessions s using (session_id) where e.ts >= ($__from) and e.ts <= ($__to) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by 1, 2 order by 1",
+          "queryText": "select (t.ts / 1000 / ${bucket}) * ${bucket} as time, 'Tool errors' as metric, sum(t.is_error) as value from tool_calls t left join sessions s using (session_id) where t.ts >= ($__from) and t.ts <= ($__to) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by 1 having sum(t.is_error) > 0 union all select (e.ts / 1000 / ${bucket}) * ${bucket}, case e.kind when 'compaction' then 'Compactions' when 'api_error' then 'API errors' else e.kind end, count(*) from events e left join sessions s using (session_id) where e.ts >= ($__from) and e.ts <= ($__to) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by 1, 2 order by 1",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 0,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0,
+          "displayName": "${__field.labels.metric}",
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 50,
+      "title": "API errors",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 16,
+        "y": 122,
+        "w": 8,
+        "h": 8
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "table",
+          "rawQueryText": "select e.ts / 1000 as \"When\", substr(coalesce(e.detail, ''), 1, 200) as \"Error\" from events e left join sessions s using (session_id) where e.kind = 'api_error' and e.ts >= ($__from) and e.ts <= ($__to) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) order by e.ts desc limit 50",
+          "queryText": "select e.ts / 1000 as \"When\", substr(coalesce(e.detail, ''), 1, 200) as \"Error\" from events e left join sessions s using (session_id) where e.kind = 'api_error' and e.ts >= ($__from) and e.ts <= ($__to) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) order by e.ts desc limit 50",
+          "timeColumns": [
+            "When"
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "When"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 165
+              }
+            ]
+          }
+        ]
+      },
+      "description": "Newest first.",
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      }
+    },
+    {
+      "id": 51,
+      "title": "Artifacts",
+      "type": "row",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 130,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 52,
+      "title": "Publishes",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 131,
+        "w": 8,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "time series",
+          "rawQueryText": "select (p.ts / 1000 / ${bucket}) * ${bucket} as time, sum(p.ts = (select min(x.ts) from artifact_publishes x where x.url = p.url)) as \"New\", sum(p.ts <> (select min(x.ts) from artifact_publishes x where x.url = p.url)) as \"Updates\" from artifact_publishes p left join sessions s using (session_id) where p.ts >= ($__from) and p.ts <= ($__to) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by 1 order by 1",
+          "queryText": "select (p.ts / 1000 / ${bucket}) * ${bucket} as time, sum(p.ts = (select min(x.ts) from artifact_publishes x where x.url = p.url)) as \"New\", sum(p.ts <> (select min(x.ts) from artifact_publishes x where x.url = p.url)) as \"Updates\" from artifact_publishes p left join sessions s using (session_id) where p.ts >= ($__from) and p.ts <= ($__to) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by 1 order by 1",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 0,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "palette-classic"
+          },
+          "min": 0,
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "options": {
+        "legend": {
+          "displayMode": "list",
+          "placement": "bottom",
+          "showLegend": true
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      }
+    },
+    {
+      "id": 53,
+      "title": "Published in the range",
+      "type": "table",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 8,
+        "y": 131,
+        "w": 16,
+        "h": 9
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "table",
+          "rawQueryText": "select replace(p.url, 'https://claude.ai/artifact/', '') as \"Artifact\", coalesce(max(s.title), '') as \"Session\", coalesce(max(s.project), '') as \"Project\", count(*) as \"Publishes\", min(p.ts) / 1000 as \"First\", max(p.ts) / 1000 as \"Last\", p.url as url from artifact_publishes p left join sessions s using (session_id) where p.ts >= ($__from) and p.ts <= ($__to) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by p.url order by max(p.ts) desc limit 60",
+          "queryText": "select replace(p.url, 'https://claude.ai/artifact/', '') as \"Artifact\", coalesce(max(s.title), '') as \"Session\", coalesce(max(s.project), '') as \"Project\", count(*) as \"Publishes\", min(p.ts) / 1000 as \"First\", max(p.ts) / 1000 as \"Last\", p.url as url from artifact_publishes p left join sessions s using (session_id) where p.ts >= ($__from) and p.ts <= ($__to) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by p.url order by max(p.ts) desc limit 60",
+          "timeColumns": [
+            "First",
+            "Last"
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Artifact"
+            },
+            "properties": [
+              {
+                "id": "links",
+                "value": [
+                  {
+                    "title": "Open",
+                    "url": "${__data.fields.url}",
+                    "targetBlank": true
+                  }
+                ]
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Artifact"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 210
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Publishes"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 90
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "First"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Last"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 170
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Project"
+            },
+            "properties": [
+              {
+                "id": "custom.width",
+                "value": 180
+              }
+            ]
+          }
+        ]
+      },
+      "options": {
+        "cellHeight": "sm",
+        "showHeader": true
+      },
+      "transformations": [
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "url": true
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 54,
+      "title": "The last year",
+      "type": "row",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 140,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 55,
+      "title": "Spend by day",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 141,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "time series",
+          "rawQueryText": "select (m.h * 3600 / 86400) * 86400 as time, sum(m.cost) as \"Spend\" from message_hours m left join sessions s using (session_id) where m.h >= ($__from) / 3600000 and m.h <= ($__to) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by 1 order by 1",
+          "queryText": "select (m.h * 3600 / 86400) * 86400 as time, sum(m.cost) as \"Spend\" from message_hours m left join sessions s using (session_id) where m.h >= ($__from) / 3600000 and m.h <= ($__to) / 3600000 and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by 1 order by 1",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 0,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "purple"
+          },
+          "min": 0,
+          "unit": "currencyUSD"
+        },
+        "overrides": []
+      },
+      "description": "One year, whatever the time range at the top.",
+      "options": {
+        "legend": {
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "timeFrom": "1y"
+    },
+    {
+      "id": 56,
+      "title": "Prompts by day",
+      "type": "timeseries",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 12,
+        "y": 141,
+        "w": 12,
+        "h": 7
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "time series",
+          "rawQueryText": "select (p.ts / 1000 / 86400) * 86400 as time, count(*) as \"Prompts\" from prompts p left join sessions s using (session_id) where p.kind = 'prompt' and p.ts >= ($__from) and p.ts <= ($__to) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by 1 order by 1",
+          "queryText": "select (p.ts / 1000 / 86400) * 86400 as time, count(*) as \"Prompts\" from prompts p left join sessions s using (session_id) where p.kind = 'prompt' and p.ts >= ($__from) and p.ts <= ($__to) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring}))) group by 1 order by 1",
+          "timeColumns": [
+            "time"
+          ]
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "custom": {
+            "drawStyle": "bars",
+            "fillOpacity": 80,
+            "lineWidth": 0,
+            "stacking": {
+              "mode": "normal",
+              "group": "A"
+            }
+          },
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "green"
+          },
+          "min": 0,
+          "unit": "short"
+        },
+        "overrides": []
+      },
+      "description": "One year, whatever the time range at the top.",
+      "options": {
+        "legend": {
+          "showLegend": false
+        },
+        "tooltip": {
+          "mode": "multi",
+          "sort": "desc"
+        }
+      },
+      "timeFrom": "1y"
+    },
+    {
+      "id": 57,
+      "title": "Collector",
+      "type": "row",
+      "collapsed": false,
+      "gridPos": {
+        "x": 0,
+        "y": 148,
+        "w": 24,
+        "h": 1
+      }
+    },
+    {
+      "id": 58,
+      "title": "What the collector read, last 7 days",
+      "type": "stat",
+      "datasource": {
+        "type": "frser-sqlite-datasource",
+        "uid": "claude-dashboard"
+      },
+      "gridPos": {
+        "x": 0,
+        "y": 149,
+        "w": 24,
+        "h": 4
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "datasource": {
+            "type": "frser-sqlite-datasource",
+            "uid": "claude-dashboard"
+          },
+          "queryType": "table",
+          "rawQueryText": "select (select coalesce(sum(n), 0) from reader_days where state = 'used' and day > (strftime('%s', 'now') - 7 * 86400) * 1000) as \"Lines used\", (select coalesce(sum(n), 0) from reader_days where state = 'skipped' and day > (strftime('%s', 'now') - 7 * 86400) * 1000) as \"Lines skipped\", (select coalesce(sum(n), 0) from reader_days where state = 'unusable' and day > (strftime('%s', 'now') - 7 * 86400) * 1000) as \"Records it could not use\", (select coalesce(sum(n), 0) from (select sum(n) as n from message_hours where h > ((strftime('%s', 'now') - 7 * 86400) * 1000) / 3600000 group by model having sum(cost) = 0 and sum(input + output + cache_read + cache_5m + cache_1h) > 0)) as \"Responses with no price\"",
+          "queryText": "select (select coalesce(sum(n), 0) from reader_days where state = 'used' and day > (strftime('%s', 'now') - 7 * 86400) * 1000) as \"Lines used\", (select coalesce(sum(n), 0) from reader_days where state = 'skipped' and day > (strftime('%s', 'now') - 7 * 86400) * 1000) as \"Lines skipped\", (select coalesce(sum(n), 0) from reader_days where state = 'unusable' and day > (strftime('%s', 'now') - 7 * 86400) * 1000) as \"Records it could not use\", (select coalesce(sum(n), 0) from (select sum(n) as n from message_hours where h > ((strftime('%s', 'now') - 7 * 86400) * 1000) / 3600000 group by model having sum(cost) = 0 and sum(input + output + cache_read + cache_5m + cache_1h) > 0)) as \"Responses with no price\"",
+          "timeColumns": []
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "blue"
+          },
+          "unit": "short"
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Records it could not use"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          },
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Responses with no price"
+            },
+            "properties": [
+              {
+                "id": "color",
+                "value": {
+                  "mode": "thresholds"
+                }
+              },
+              {
+                "id": "thresholds",
+                "value": {
+                  "mode": "absolute",
+                  "steps": [
+                    {
+                      "color": "green",
+                      "value": null
+                    },
+                    {
+                      "color": "red",
+                      "value": 1
+                    }
+                  ]
+                }
+              }
+            ]
+          }
+        ]
+      },
+      "description": "The transcript format is internal to Claude Code and can change. Records it could not use: a record type the collector reads, in a shape it could not read; 0 is normal, and the reader_days table names the types. Responses with no price: a model the price table does not list counts as $0 until the table has it.",
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "graphMode": "none",
+        "colorMode": "value",
+        "textMode": "value_and_name",
+        "justifyMode": "center",
+        "orientation": "vertical"
+      }
+    }
+  ]
+}

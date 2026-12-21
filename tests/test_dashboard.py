@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
-from claude_dashboard import api, config, db, seats, supervisor, transcripts
+from claude_dashboard import collector, config, db, seats, transcripts
 
 
 def line(**rec):
@@ -97,38 +97,8 @@ class CostTest(unittest.TestCase):
         self.assertEqual(config.cost("some-other-model", 1, 1, 1, 1, 1), 0.0)
 
 
-class ApiHelpersTest(unittest.TestCase):
-    def test_buckets_align_to_local_days(self):
-        starts, end, unit, step = api.buckets("30d", now=datetime(2026, 12, 11, 15, 30))
-        self.assertEqual((len(starts), unit), (30, "day"))
-        self.assertEqual(datetime.fromtimestamp(starts[-1] / 1000), datetime(2026, 12, 11))
-        self.assertEqual(datetime.fromtimestamp(end / 1000), datetime(2026, 12, 12))
-        starts, _, unit, _ = api.buckets("7d", now=datetime(2026, 12, 11, 16, 5))
-        self.assertEqual((len(starts), unit), (7, "day"))
-        self.assertEqual(datetime.fromtimestamp(starts[-1] / 1000), datetime(2026, 12, 11))
-        starts, _, _, _ = api.buckets("24h", now=datetime(2026, 12, 11, 16, 5))
-        self.assertEqual(datetime.fromtimestamp(starts[-1] / 1000), datetime(2026, 12, 11, 16))
-        starts, _, unit, step = api.buckets("7d", now=datetime(2026, 12, 11, 16, 5), unit="hour")
-        self.assertEqual((len(starts), unit, step), (168, "hour", 1))
-        starts, _, unit, _ = api.buckets("30d", now=datetime(2026, 12, 11, 16, 5), unit="week")
-        self.assertEqual((len(starts), unit), (5, "week"))
-        _, _, unit, _ = api.buckets("1y", unit="hour")  # not offered for a year: the default
-        self.assertEqual(unit, "week")
-
-    def test_histogram_and_names(self):
-        self.assertEqual([b["n"] for b in api.histogram([0.5, 2, 30, 200])], [1, 1, 0, 1, 0, 1])
-        self.assertEqual(api.model_name("claude-opus-5-5[1m]"), "Opus 5.5")
-        self.assertEqual(api.model_name("claude-haiku-4-5-20251001"), "Haiku 4.5")
-
-    def test_downsample_keeps_peaks(self):
-        pts = [(i * 1000, float(i % 7)) for i in range(2000)]
-        out = api.downsample(pts, 70_000)
-        self.assertLessEqual(len(out), 400)
-        self.assertTrue(all(v == 6.0 for _, v in out[:-1]))
-
-
 class HourlyTest(unittest.TestCase):
-    def test_responses_match_raw_rows_for_any_window(self):
+    def test_summary_matches_raw_rows_for_whole_hours(self):
         conn = sqlite3.connect(":memory:")
         conn.executescript(db.SCHEMA)
         base = 1_800_000_000_000 - 1_800_000_000_000 % db.HOUR_MS
@@ -139,36 +109,37 @@ class HourlyTest(unittest.TestCase):
         db.refresh_hours(conn)
         conn.executemany(insert, [row(i) for i in range(50, 90)])
         db.refresh_hours(conn, base + 50 * 7 * 60_000)
-        windows = [(base + 13 * 60_000, base + 5 * db.HOUR_MS + 1), (base, base + 2 * db.HOUR_MS),
-                   (base + 61_000, base + 1_000_000), (base, base + 12 * db.HOUR_MS)]
-        for a, b in windows:
-            r, ra = api.responses(api.Q(), a, b)
-            got = conn.execute(f"SELECT sum(n), sum(cost), count(DISTINCT session_id), max(context) FROM ({r})",
-                               ra).fetchone()
+        # The Grafana board reads the summary by whole hours.
+        hour = base // db.HOUR_MS
+        for first, last in [(0, 0), (0, 2), (1, 5), (0, 12)]:
+            got = conn.execute("""SELECT sum(n), sum(cost), count(DISTINCT session_id), max(context)
+                FROM message_hours WHERE h >= ? AND h <= ?""", [hour + first, hour + last]).fetchone()
             want = conn.execute("""SELECT count(*), sum(cost), count(DISTINCT session_id), max(context)
-                FROM messages WHERE ts >= ? AND ts < ?""", [a, b]).fetchone()
-            self.assertEqual(got, want, (a - base, b - base))
+                FROM messages WHERE ts >= ? AND ts < ?""",
+                                [base + first * db.HOUR_MS, base + (last + 1) * db.HOUR_MS]).fetchone()
+            self.assertEqual(got, want, (first, last))
 
 
-class SupervisorTest(unittest.TestCase):
-    def test_fanout_from_runs_and_present_replies(self):
-        t = 1_000_000_000
-        ps = [(t, t + 30_000, t + 90_000)] * 3 + [(t, t + 30_000, t + 630_000)]
-        s = supervisor.summarize(ps)
-        self.assertEqual((s["nt"], s["it"], s["fanout"]), (30, 60, 1.5))
-        self.assertEqual(s["away_share"], 0.25)
-        self.assertAlmostEqual(s["waiting_share"], 780 / 900)
-        self.assertEqual((s["long_runs"], s["long_work"]), (0, 0))
-        self.assertIsNone(supervisor.summarize([(t, t + 30_000, t + 630_000)]))
+class CollectorTest(unittest.TestCase):
+    def test_a_failing_task_backs_off_and_the_others_run(self):
+        ran = []
 
-    def test_busy_merges_overlaps_and_keeps_weekday_hours(self):
-        at = lambda *a: int(datetime(2026, 12, 7, *a).timestamp() * 1000)
-        sat = int(datetime(2026, 12, 12, 10).timestamp() * 1000)
-        ps = [(0, at(10, 0, 0), at(10, 1, 0)), (0, at(10, 0, 30), at(10, 2, 0)), (0, sat, sat + 60_000)]
-        b = supervisor.busy(ps)
-        self.assertEqual(b["hours"], 1)
-        self.assertAlmostEqual(b["median"], 120 / 3600)
-        self.assertEqual(b["bins"][0], 1)
+        def bad(conn):
+            raise RuntimeError("no")
+
+        todo = [("bad", 15, bad), ("good", 15, lambda conn: ran.append(1) or 1)]
+        due = {}
+        with self.assertLogs("claude-dashboard", level="ERROR"):
+            collector.run_due(None, todo, due, now=1000.0)
+        self.assertEqual(ran, [1])
+        self.assertGreater(due["bad"], due["good"])  # the failed task waits twice as long
+        collector.run_due(None, todo, due, now=1000.0)  # nothing is due yet
+        self.assertEqual(ran, [1])
+
+    def test_github_tasks_are_optional(self):
+        names = lambda on: [name for name, _, _ in collector.tasks(on)]
+        self.assertEqual(names(False), ["accounts", "transcripts", "history", "seats"])
+        self.assertEqual(names(True)[4:], ["pull requests", "org adoption"])
 
 
 class SameAccountTest(unittest.TestCase):
@@ -196,8 +167,6 @@ class SameAccountTest(unittest.TestCase):
                 transcripts.sync_accounts(conn)
                 self.assertEqual({r[0]: r[1] for r in conn.execute("SELECT uuid, n FROM accounts")},
                                  {"acct-home": 1, "acct-other": 3})
-                current = api.seat_section(conn, mock.Mock(account=None), 0, 2**62)["current"]
-                self.assertEqual([s.get("same_as") for s in current], [None, 1, None])
 
 
 class UnpricedTest(unittest.TestCase):
@@ -228,20 +197,18 @@ class UnpricedTest(unittest.TestCase):
                     mock.patch.object(config, "account_dirs", lambda: []):
                 conn = db.connect()
                 transcripts.ingest_transcripts(conn)
-                d = api.dashboard(conn, "24h")
-                self.assertAlmostEqual(d["kpis"]["cost"], priced + guessed)  # the unknown model counts as $0
-                self.assertEqual([(m["id"], m["priced_as"], m["responses"]) for m in d["unpriced"]],
-                                 [("claude-next-9", None, 2), ("claude-opus-5-6", "claude-opus-5", 1)])
-                self.assertEqual([round(m["cost"], 6) for m in d["unpriced"]], [0, round(guessed, 6)])
-                # Outside the range there is nothing to report.
-                self.assertIsNone(api.unpriced(conn, api.Q(), 0, 1000))
+                total = lambda c: c.execute("SELECT sum(cost) FROM messages").fetchone()[0]
+                self.assertAlmostEqual(total(conn), priced + guessed)  # the unknown model counts as $0
+                self.assertEqual(conn.execute(
+                    "SELECT count(*), sum(cost) FROM messages WHERE model LIKE 'claude-next-9%'").fetchone()[:], (2, 0))
+                self.assertIsNone(config.model_key("claude-next-9"))
+                self.assertEqual(config.assumed_price("claude-opus-5-6[1m]"), "claude-opus-5")
+                self.assertIsNone(config.assumed_price("claude-haiku-4-5-20251001"))
                 conn.close()
                 # The table gains the model: stored costs are recomputed on the next connect.
                 with mock.patch.dict(config.PRICES, {"claude-next-9": (1.0, 5.0, 0.1), "claude-opus-5-6": (3.0, 15.0, 0.3)}):
                     conn = db.connect()
-                    d = api.dashboard(conn, "24h")
-                    self.assertIsNone(d["unpriced"])
-                    self.assertAlmostEqual(d["kpis"]["cost"],
+                    self.assertAlmostEqual(total(conn),
                                            priced + 2 * config.cost("claude-next-9", 10, 100, 1000, 0, 200)
                                            + config.cost("claude-opus-5-6", 10, 10, 0, 0, 0))
                     self.assertEqual(db.reprice(conn), 0)  # nothing left to change
@@ -268,27 +235,28 @@ class ReaderCountsTest(unittest.TestCase):
             ("system:away_summary", "skipped"): 1, ("user", "skipped"): 1, ("(not JSON)", "skipped"): 1,
             ("assistant", "unusable"): 1, ("system:turn_duration", "unusable"): 1})
 
-    def test_report_names_unusable_records_and_new_types(self):
+    def test_counts_add_up_by_day_type_and_state(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
             with mock.patch.object(config, "DATA_DIR", tmp), mock.patch.object(config, "DB_PATH", tmp / "d.db"):
                 conn = db.connect()
-                self.assertIsNone(api.reader(conn, 0))
                 day = 86_400_000
                 now = 100 * day
                 with conn:
                     db.count_lines(conn, {("assistant", "used"): 30, ("mode", "skipped"): 70}, (now - 40 * day) / 1000)
                     db.count_lines(conn, {("assistant", "used"): 10, ("mode", "skipped"): 20,
                                           ("assistant", "unusable"): 4, ("api-request", "skipped"): 6}, now / 1000 - 3600)
-                r = api.reader(conn, now)
-                self.assertEqual((r["week"]["lines"], r["week"]["used"], r["week"]["unusable"]), (40, 10, 4))
-                self.assertEqual(r["unusable"], [{"type": "assistant", "n": 4}])
-                self.assertEqual([(t["type"], t["n"]) for t in r["new_types"]], [("api-request", 6)])
+                    db.count_lines(conn, {("assistant", "used"): 5}, now / 1000 - 3600)  # the same day adds up
+                rows = {(r[0], r[1]): r[2] for r in conn.execute(
+                    "SELECT type, state, sum(n) FROM reader_days GROUP BY 1, 2")}
+                self.assertEqual(rows, {("assistant", "used"): 45, ("mode", "skipped"): 90,
+                                        ("assistant", "unusable"): 4, ("api-request", "skipped"): 6})
+                self.assertEqual(conn.execute("SELECT count(DISTINCT day) FROM reader_days").fetchone()[0], 2)
                 conn.close()
 
 
 class EndToEndTest(unittest.TestCase):
-    def test_ingest_then_dashboard(self):
+    def test_ingest_fills_the_tables(self):
         with tempfile.TemporaryDirectory() as tmp:
             tmp = Path(tmp)
             proj = tmp / "projects" / "-repo"
@@ -312,30 +280,16 @@ class EndToEndTest(unittest.TestCase):
                     f.write(assistant("m9", now.isoformat(), []) + "\n")
                 self.assertEqual(transcripts.ingest_transcripts(conn), 1)
                 self.assertEqual(transcripts.ingest_history(conn), 1)
-                d = api.dashboard(conn, "24h")
-                k = d["kpis"]
-                self.assertEqual((k["sessions"], k["prompts"], k["tool_calls"], k["artifacts"], k["compactions"]),
-                                 (1, 1, 2, 1, 1))
-                self.assertAlmostEqual(k["tool_error_rate"], 0.5)
-                self.assertEqual(d["tables"]["sessions"][0]["title"], "Fix the thing")
-                self.assertEqual(sum(sum(v) for v in d["series"]["cost_by_model"].values()), k["cost"])
-                self.assertAlmostEqual(sum(sum(v) for v in d["series"]["cost_by_project"].values()), k["cost"])
-                self.assertEqual(len(d["previous_series"]["cost"]), len(d["x"]))
-                deep = d["deep"]
-                (s,) = deep["timeline"]["sessions"]
-                self.assertEqual((s["session_id"], s["live"], deep["timeline"]["live"]), ("s1", True, ["s1"]))
-                self.assertTrue(s["spans"] and all(a < b for a, b in s["spans"]))
-                self.assertAlmostEqual((s["busy"] or 0) / 3_600_000, k["busy_hours"])
-                self.assertAlmostEqual(sum(deep["calendar"]["cost"]), k["cost"], delta=0.01)
-                self.assertEqual(sum(deep["calendar"]["prompts"]), 1)
-                self.assertEqual(datetime.fromtimestamp(deep["calendar"]["days"][0] / 1000).weekday(), 0)
-                self.assertEqual(len(deep["pr_weeks"]["weeks"]), 104)
-                self.assertEqual(deep["trouble"]["compactions"], 1)
-                self.assertEqual((d["supervisor"]["pairs"], d["supervisor"]["busy"]["hours"]), (0, 0))
-                self.assertIsNone(d["unpriced"])
-                self.assertEqual((d["reader"]["week"]["unusable"], d["reader"]["new_types"]), (0, []))
-                self.assertGreater(d["reader"]["week"]["used"], 0)
-                json.dumps(d)  # the payload serializes
+                one = lambda sql: tuple(conn.execute(sql).fetchone())
+                self.assertEqual(one("SELECT count(*), max(title) FROM sessions"), (1, "Fix the thing"))
+                self.assertEqual(one("SELECT count(*) FROM prompts WHERE kind = 'prompt'")[0], 1)
+                self.assertEqual(one("SELECT count(*), sum(is_error) FROM tool_calls"), (2, 1))
+                self.assertEqual(one("SELECT count(*) FROM artifact_publishes")[0], 1)
+                self.assertEqual(one("SELECT count(*) FROM events WHERE kind = 'compaction'")[0], 1)
+                # The hourly summary, which the Grafana board reads, holds the same cost as the raw rows.
+                self.assertGreater(one("SELECT sum(cost) FROM messages")[0], 0)
+                self.assertAlmostEqual(one("SELECT sum(cost) FROM message_hours")[0],
+                                       one("SELECT sum(cost) FROM messages")[0])
 
 
 if __name__ == "__main__":

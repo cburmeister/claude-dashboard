@@ -1,22 +1,20 @@
-"""claude-dashboard: serve the dashboard, or run one collection pass.
+"""claude-dashboard: keep collecting, or run one collection pass.
 
-usage: python3 -m claude_dashboard [serve] [--port N] [--no-github]
+usage: python3 -m claude_dashboard [collect] [--no-github]
        python3 -m claude_dashboard ingest [--no-github]
 """
 import argparse
 import logging
 import time
 
-from . import config, db, github, seats, transcripts
+from . import collector, db, seats
 
 
 def ingest(github_enabled):
     conn = db.connect()
-    steps = [("accounts", transcripts.sync_accounts), ("transcripts", transcripts.ingest_transcripts),
-             ("history", transcripts.ingest_history), ("seats", seats.sample)]
-    if github_enabled:
-        steps += [("pull requests", github.sync_prs), ("org adoption", github.sync_org_weeks)]
-    for name, fn in steps:
+    for name, _, fn in collector.tasks(github_enabled):
+        if name == "seats":
+            fn = seats.sample  # one pass reads the caches as they are
         started = time.perf_counter()
         try:
             result = fn(conn)
@@ -27,9 +25,7 @@ def ingest(github_enabled):
 
 def main():
     parser = argparse.ArgumentParser(prog="claude-dashboard")
-    parser.add_argument("command", nargs="?", default="serve", choices=["serve", "ingest"])
-    parser.add_argument("--host", default=config.HOST)
-    parser.add_argument("--port", type=int, default=config.PORT)
+    parser.add_argument("command", nargs="?", default="collect", choices=["collect", "ingest"])
     parser.add_argument("--no-github", action="store_true", help="skip the GitHub syncs")
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args()
@@ -38,8 +34,7 @@ def main():
     if args.command == "ingest":
         ingest(not args.no_github)
     else:
-        from .server import serve
-        serve(args.host, args.port, github_enabled=not args.no_github)
+        collector.collect(github_enabled=not args.no_github)
 
 
 if __name__ == "__main__":

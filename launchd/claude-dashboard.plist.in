@@ -9,7 +9,7 @@
     <string>@PYTHON@</string>
     <string>-m</string>
     <string>claude_dashboard</string>
-    <string>serve</string>
+    <string>collect</string>
   </array>
   <key>WorkingDirectory</key>
   <string>@ROOT@</string>

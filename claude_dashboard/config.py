@@ -12,8 +12,6 @@ from pathlib import Path
 HOME = Path.home()
 XDG_DATA = Path(os.environ.get("XDG_DATA_HOME") or HOME / ".local" / "share")
 XDG_CONFIG = Path(os.environ.get("XDG_CONFIG_HOME") or HOME / ".config")
-ROOT = Path(__file__).resolve().parent.parent
-WEB_DIR = ROOT / "web"
 
 
 def _settings():
@@ -36,8 +34,6 @@ def setting(name, default):
 
 DATA_DIR = Path(setting("data_dir", str(XDG_DATA / "claude-dashboard")))
 DB_PATH = DATA_DIR / "dashboard.db"
-HOST = setting("host", "127.0.0.1")
-PORT = int(setting("port", 7878))
 # A GitHub organization to chart org-wide Claude Code adoption for. Empty: skip it.
 GITHUB_ORG = setting("github_org", "")
 # How far back the first GitHub sync reaches, in months.
@@ -157,7 +153,7 @@ def assumed_price(model):
 
 def cost(model, inp, out, cache_read, cache_5m, cache_1h, fast=False):
     """Dollars at list price. A model the table lacks costs 0 here, and one it only matches by prefix gets
-    that entry's price; api.unpriced() reports both."""
+    that entry's price; assumed_price() names it."""
     key = model_key(model)
     if key is None:
         return 0.0

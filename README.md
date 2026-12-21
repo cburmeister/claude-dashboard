@@ -2,44 +2,47 @@
 
 A local dashboard for your Claude Code use and what it produces: tokens, cost,
 sessions, plan quota per account, tools, pull requests, time to merge, and
-artifacts. One Python process with no dependencies outside the standard
-library. It reads what is already on your machine, stores it in SQLite, and
-serves one page on `127.0.0.1`. The page is built with Node 22 or later
-(`make web`, which `make install` and `make run` run first).
+artifacts. It has two parts:
+
+- **A collector.** One Python process with no dependencies outside the standard
+  library. It reads what is already on your machine and stores it in SQLite.
+- **A Grafana board.** Grafana runs in Docker and reads that SQLite file
+  read-only, through the
+  [SQLite data source](https://github.com/fr-ser/grafana-sqlite-datasource).
 
 ```console
-$ make install        # run at login as a launchd agent
-running at http://127.0.0.1:7878, log in ~/Library/Logs/claude-dashboard.log
+$ make install        # collect at login, as a launchd agent
+collecting, log in ~/Library/Logs/claude-dashboard.log. Next: make grafana
+$ make grafana        # the board (needs Docker)
+running at http://127.0.0.1:7879
 ```
 
-Or `make run` to serve in the foreground.
+Or `make run` to collect in the foreground. The board is empty until the
+collector has run.
 
 ## What it shows
 
-The page is one board of cards that fills the window, in Catppuccin (Latte in
-light, Mocha in dark). One filter row drives every card: time range (24h, 7d,
-30d, 90d, 1y), bucket size where the range offers a choice, seat (account), and
-project; the project picker filters as you type. The top bar also switches the
-theme (system, light or dark); the browser remembers it.
+One dashboard, `grafana/dashboards/claude-dashboard.json`. The time range,
+bucket, seat (account) and project filters are at the top.
 
-The board, top to bottom: six figures against the period before, fan-out among
-them; what is running now and, per seat, a burn-up for each limit with when it
-runs out; the supervisor numbers (fan-out, after Olsen and Wood 2004,
-and its run and reply medians, replies after 3 min, long runs, agent time spent
-waiting on you), how busy each working hour was against the 70% overload line,
-and sessions at once; spend by model, seat or project; the costliest sessions,
-ranked, with agent time and when each last ran (select a row to copy
-`claude --resume <id>`); the prompt heatmap, prompts, run and reply medians and
-tool calls per prompt; the cache hit rate, the spend split, projects and how
-sessions start; two years of merged PRs with reviews, time to merge, and the
-org's Claude Code share; failing tools, context pressure, API errors and MCP
-servers; open and merged PRs and artifact publishes; the session list, top tools
-and shell commands; a year of spend and prompts as calendars; artifacts and
-skills.
+The board, top to bottom: eight figures, each against the period before, fan-out
+among them; what is running now, a forecast for each plan limit and extra usage
+this month; each plan limit over time, one chart per limit with a line per seat
+(a seat with no new reading keeps its last one until that limit resets);
+the supervisor numbers (fan-out, after Olsen and Wood 2004, the run and reply
+medians, replies after 3 min, long runs, agent time spent waiting on you), how
+sessions start and context pressure; spend by model, project and seat, tokens
+and the cache hit rate; the costliest sessions, ranked, with the command to
+resume each, and the recent sessions; prompts, active sessions, agent time, tool
+calls per prompt and prompts by weekday and hour; merged PRs, time to merge, the
+org's Claude Code share, two years of merged PRs, and the open and merged PR
+lists; top tools, shell commands, MCP servers, skills, failing tools and API
+errors; artifact publishes; a year of spend and of prompts by day; what the
+collector read in the last 7 days.
 
-Each card's ⋯ menu holds its options: how to draw a time chart (stacked bars,
-lines, stacked area, or share of the total), whether to overlay the previous
-period, and a table view. The choice is kept per chart in the browser.
+The limit forecast is a straight line from the start of each limit's window
+through its latest reading. Buckets are cut in UTC, and sums are exact to the
+hour, not to the minute.
 
 ## Where the data comes from
 
@@ -61,23 +64,24 @@ Notes on what the numbers mean:
 - **A model the price table does not list** is never silent. One with no entry
   counts as $0. One that only starts with an entry's name, as a new minor
   version does (`claude-opus-5-6` and `claude-opus-5`), borrows that entry's
-  price. The spend figure and the page footer name both kinds. Costs are
-  stored when a response is read, and recomputed on the next start after the
-  table changes, so adding the model corrects the past as well.
+  price. The board counts the responses with no price under "Collector"; it
+  does not list a borrowed price. Costs are stored when a
+  response is read, and recomputed on the next start after the table changes,
+  so adding the model corrects the past as well.
 - **Transcript reader.** The transcript format is internal to Claude Code and
-  can change. The footer shows, for the last 7 days, how many lines the reader
-  used, how many records of a type it reads were in a shape it could not use
-  (0 is normal), and any record type it first met in the last 14 days. The
-  counts start when this version first runs, by the day a line was read.
-- **Quota** history starts when the dashboard first runs, and it fills in only
-  while the dashboard runs. The dashboard never calls the usage endpoint
+  can change. The collector counts, by day and record type, the lines it used,
+  the ones it skipped, and the records of a type it reads that were in a shape
+  it could not use (0 is normal). The board shows the last 7 days under
+  "Collector". The counts start when this version first runs.
+- **Quota** history starts when the collector first runs, and it fills in only
+  while the collector runs. The collector never calls the usage endpoint
   itself. When every cache is more than 5 minutes old it runs
   `claude-account list`, which refreshes a cache only when it is more than a
   minute old. This needs
   [claude-account-failover](https://github.com/cburmeister/claude-account-failover);
-  without it the dashboard only reads the caches.
+  without it the collector only reads the caches.
 - **Time to merge** is from opened to merged. Draft PRs count from when they
-  were opened. The tile also shows ready-to-merge time and time to first
+  were opened. The board also shows ready-to-merge time and time to first
   review by someone else.
 - **Says Claude Code** means the PR description contains "Claude Code" or a
   `Co-Authored-By: Claude` line. A PR whose author removed that line counts as
@@ -88,6 +92,32 @@ Notes on what the numbers mean:
   included: that data comes from the Claude admin console. On the Team plan it
   has no API.
 
+## Grafana
+
+`make grafana` starts Grafana 13.4 from `grafana/compose.yaml`, bound to this
+machine only, with no login. `make grafana-down` stops it. The first start
+downloads the SQLite plugin into a Docker volume. Later starts reuse it.
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `GRAFANA_PORT` | `7879` | Port on `127.0.0.1` |
+| `GRAFANA_ROLE` | `Viewer` | `Admin` lets you edit panels. Grafana 13.4 still accepts it but logs that only `Viewer` will be supported. |
+| `CLAUDE_DASHBOARD_DATA_DIR` | `~/.local/share/claude-dashboard` | Folder that holds `dashboard.db` |
+| `TZ` | this machine's zone | Time zone for the "When you prompt" table, for example `America/Los_Angeles`. `make grafana` reads it from `/etc/localtime`; a plain `docker compose up` uses `UTC`. |
+
+To change or add a panel, start Grafana with edit rights, edit in the browser,
+then copy the dashboard JSON (Export, then Export as JSON) over the file:
+
+```console
+$ GRAFANA_ROLE=Admin make grafana
+```
+
+To add your own Grafana settings or plugins, put them in
+`grafana/compose.override.yaml`. Docker Compose merges that file in when it
+exists, and git ignores it. A theme such as
+[Catppuccin for Grafana](https://github.com/cburmeister/catppuccin-grafana)
+goes in this way.
+
 ## Configuration
 
 Optional, in `~/.config/claude-dashboard/config.json`. Environment variables
@@ -96,7 +126,6 @@ Optional, in `~/.config/claude-dashboard/config.json`. Environment variables
 ```json
 {
   "github_org": "your-org",
-  "port": 7878,
   "github_backfill_months": 24
 }
 ```
@@ -104,7 +133,6 @@ Optional, in `~/.config/claude-dashboard/config.json`. Environment variables
 | Key | Default | Meaning |
 |---|---|---|
 | `github_org` | empty | Org for the weekly adoption chart. Empty skips it. |
-| `port`, `host` | `7878`, `127.0.0.1` | Where the page is served |
 | `data_dir` | `~/.local/share/claude-dashboard` | The SQLite file |
 | `github_backfill_months` | `24` | How far back the first PR sync reaches |
 
@@ -115,15 +143,10 @@ Optional, in `~/.config/claude-dashboard/config.json`. Environment variables
   sizes and reads only new lines, usually in under 0.1 s.
 - Tool results hold most of the transcript bytes. They are parsed only when
   they carry an error flag or an artifact link.
-- Most queries read an hourly summary of the responses (about 30 times
-  fewer rows), plus the raw responses for the partial hours at either edge
-  of the range, so the window stays exact. Each import refreshes the summary
-  from the earliest hour it touched. A dashboard request runs its queries in
-  about 20 ms for 24 hours, 40 ms for 7 days and 140 ms for a year. Answers
-  are cached for 10 s per filter set, and gzipped to 40–80 KB. By default the page
-  refreshes when you come back to its tab or window, at most once every 10 s.
-  The setting in the top bar switches it to every 30 s, 1 minute or 5 minutes
-  while the tab is visible, or to manual only; the browser remembers it.
+- The board reads an hourly summary of the responses (about 30 times fewer
+  rows). Each import refreshes the summary from the earliest hour it touched.
+  A panel query takes 3 to 150 ms over 90 days.
+- Grafana in Docker takes about 450 MB of memory.
 
 ## Layout
 
@@ -132,14 +155,13 @@ claude_dashboard/
   transcripts.py   transcript and history ingest
   seats.py         quota cache readings
   github.py        PRs, reviews, org adoption
-  api.py           the queries behind /api/dashboard
-  views.py         sessions with their active stretches and agent time, calendars,
-                   two-year PR weeks, trouble
-  supervisor.py    fan-out, reply waits and busy share
-  server.py        HTTP server and the background collector
+  collector.py     runs each source on its interval
+  db.py            the SQLite schema and the hourly summary
   config.py        settings and the price table
-frontend/          the page: React, shadcn/ui, Recharts, Tailwind; see DESIGN.md
-web/               the built page that the server serves (make web; not in git)
+grafana/
+  compose.yaml     Grafana in Docker
+  provisioning/    the SQLite data source and the dashboard folder
+  dashboards/      the board
 tests/             python3 -m unittest discover -s tests
 ```
 
