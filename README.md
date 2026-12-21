@@ -48,20 +48,10 @@ collector has run.
 One dashboard, `grafana/dashboards/claude-dashboard.json`. The time range,
 bucket, seat (account) and project filters are at the top.
 
-The board, top to bottom: eight figures, each against the period before, fan-out
-among them; what is running now, a forecast for each plan limit and extra usage
-this month; each plan limit over time, one chart per limit with a line per seat
-(a seat with no new reading keeps its last one until that limit resets);
-the supervisor numbers (fan-out, after Olsen and Wood 2004, the run and reply
-medians, replies after 3 min, long runs, agent time spent waiting on you), how
-sessions start and context pressure; spend by model, project and seat, tokens
-and the cache hit rate; the costliest sessions, ranked, with the command to
-resume each, and the recent sessions; prompts, active sessions, agent time, tool
-calls per prompt and prompts by weekday and hour; merged PRs, time to merge, the
-org's Claude Code share, two years of merged PRs, and the open and merged PR
-lists; top tools, shell commands, MCP servers, skills, failing tools and API
-errors; artifact publishes; a year of spend and of prompts by day; what the
-collector read in the last 7 days.
+The board starts with eight figures, each against the period before. Eleven
+groups follow: Now, Plan limits, Supervisor, Spend, Sessions, Rhythm, Pull
+requests, Tools, Artifacts, The last year and Collector. Each card says what
+it shows: hover the `i` next to its title.
 
 The limit forecast is a straight line from the start of each limit's window
 through its latest reading. Buckets are cut in UTC, and sums are exact to the

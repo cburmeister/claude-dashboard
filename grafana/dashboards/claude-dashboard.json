@@ -954,7 +954,8 @@
       "options": {
         "cellHeight": "sm",
         "showHeader": true
-      }
+      },
+      "description": "What each seat has spent on extra usage this month and its monthly limit, from the latest reading."
     },
     {
       "id": 13,
@@ -1462,7 +1463,8 @@
           "mode": "multi",
           "sort": "desc"
         }
-      }
+      },
+      "description": "What the tokens would cost, per bucket, by model. At API list prices. On a subscription it is not what you paid."
     },
     {
       "id": 22,
@@ -1519,7 +1521,8 @@
           "values": true,
           "limit": 25
         }
-      }
+      },
+      "description": "Spend in the range by project, the 12 largest. A project is named from the folder a session ran in. At API list prices. On a subscription it is not what you paid."
     },
     {
       "id": 23,
@@ -1576,7 +1579,8 @@
           "values": true,
           "limit": 25
         }
-      }
+      },
+      "description": "Spend in the range by seat (account). Unknown: sessions whose transcript does not say which account ran them. At API list prices. On a subscription it is not what you paid."
     },
     {
       "id": 24,
@@ -1636,7 +1640,8 @@
           "mode": "multi",
           "sort": "desc"
         }
-      }
+      },
+      "description": "Tokens per bucket by kind: input, output, read from the prompt cache, and written to it."
     },
     {
       "id": 25,
@@ -1693,7 +1698,8 @@
           "mode": "multi",
           "sort": "desc"
         }
-      }
+      },
+      "description": "Per bucket, the share of prompt tokens that came from the cache: cache read / (input + cache read + cache write)."
     },
     {
       "id": 26,
@@ -2112,7 +2118,8 @@
           "mode": "multi",
           "sort": "desc"
         }
-      }
+      },
+      "description": "Prompts you typed and slash commands you ran, per bucket, from Claude Code's prompt history."
     },
     {
       "id": 31,
@@ -2170,7 +2177,8 @@
           "mode": "multi",
           "sort": "desc"
         }
-      }
+      },
+      "description": "Sessions with at least one response on the main thread in each bucket. A session where only subagents ran does not count."
     },
     {
       "id": 32,
@@ -2228,7 +2236,8 @@
           "mode": "multi",
           "sort": "desc"
         }
-      }
+      },
+      "description": "Time the agent spent running turns, per bucket: the sum of each turn's duration. Sessions that run at the same time add up, so a day can hold more than 24 hours."
     },
     {
       "id": 33,
@@ -2285,7 +2294,8 @@
           "mode": "multi",
           "sort": "desc"
         }
-      }
+      },
+      "description": "Tool calls in each bucket divided by the prompts you typed in it. Calls by subagents count."
     },
     {
       "id": 34,
@@ -2487,7 +2497,8 @@
           "mode": "multi",
           "sort": "desc"
         }
-      }
+      },
+      "description": "For the PRs you wrote that merged in each week, the median time from opened to merged. A week starts on Monday, in UTC."
     },
     {
       "id": 38,
@@ -2776,7 +2787,8 @@
             }
           }
         }
-      ]
+      ],
+      "description": "Your open pull requests, newest first. Click a PR to open it on GitHub."
     },
     {
       "id": 42,
@@ -2887,7 +2899,8 @@
             }
           }
         }
-      ]
+      ],
+      "description": "The PRs you wrote that merged in the range, newest first, up to 100, with the time from opened to merged. Click a PR to open it on GitHub."
     },
     {
       "id": 43,
@@ -2956,7 +2969,8 @@
           "values": true,
           "limit": 25
         }
-      }
+      },
+      "description": "The 12 tools called most in the range. Calls by subagents count."
     },
     {
       "id": 45,
@@ -3071,7 +3085,8 @@
           "values": true,
           "limit": 25
         }
-      }
+      },
+      "description": "Tool calls to each MCP server in the range, the 12 busiest."
     },
     {
       "id": 47,
@@ -3128,7 +3143,8 @@
           "values": true,
           "limit": 25
         }
-      }
+      },
+      "description": "How often each skill was invoked in the range, the 12 most used."
     },
     {
       "id": 48,
@@ -3228,7 +3244,8 @@
       "options": {
         "cellHeight": "sm",
         "showHeader": true
-      }
+      },
+      "description": "Tools with at least one failed call in the range: calls, failures, and the share that failed. A failure is a tool result that carries an error flag."
     },
     {
       "id": 49,
@@ -3289,7 +3306,8 @@
           "mode": "multi",
           "sort": "desc"
         }
-      }
+      },
+      "description": "Per bucket: tool calls that failed, context compactions, and API errors."
     },
     {
       "id": 50,
@@ -3413,7 +3431,8 @@
           "mode": "multi",
           "sort": "desc"
         }
-      }
+      },
+      "description": "Artifact publishes per bucket, from Artifact tool calls and publish-artifact runs in Claude Code. New: the first publish of an artifact. Updates: a later publish to the same address. Artifacts made on claude.ai are not included."
     },
     {
       "id": 53,
@@ -3541,7 +3560,8 @@
             }
           }
         }
-      ]
+      ],
+      "description": "Artifacts published in the range, latest first, with the session that published each. Click an artifact to open it."
     },
     {
       "id": 54,
