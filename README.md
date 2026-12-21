@@ -2,7 +2,18 @@
 
 A local dashboard for your Claude Code use and what it produces: tokens, cost,
 sessions, plan quota per account, tools, pull requests, time to merge, and
-artifacts. It has two parts:
+artifacts.
+
+Claude Code can export its own telemetry, and there are Grafana dashboards for
+that. This one is for what that telemetry does not hold: the quota of each
+account over time, how long your pull requests take to merge, the artifacts you
+publish, how well your replies keep agents busy, and your history from before
+you set anything up. It reads the files Claude Code already leaves on your
+machine and keeps what it reads there. It calls out for three things only:
+GitHub for your pull requests, Anthropic for your quota (through
+`claude-account`), and grafana.com one time for the SQLite plugin.
+
+It has two parts:
 
 - **A collector.** One Python process with no dependencies outside the standard
   library. It reads what is already on your machine and stores it in SQLite.
@@ -19,6 +30,18 @@ running at http://127.0.0.1:7879
 
 Or `make run` to collect in the foreground. The board is empty until the
 collector has run.
+
+## What you need
+
+- macOS. It is written for and tested on macOS: `make install` uses launchd,
+  and `claude-account`, which refreshes the plan quota, reads the macOS
+  Keychain. `make run` and the board do not need launchd.
+- Python 3.9 or later, for the collector.
+- Docker, for the board.
+- The GitHub CLI (`gh`), signed in, for pull requests. Without it the pull
+  request panels stay empty and the log says that the sync failed.
+- [claude-account-failover](https://github.com/cburmeister/claude-account-failover),
+  optional, for plan quota from more than one account.
 
 ## What it shows
 
@@ -111,7 +134,8 @@ downloads the SQLite plugin into a Docker volume. Later starts reuse it.
 | `TZ` | this machine's zone | Time zone for the "When you prompt" table, for example `America/Los_Angeles`. `make grafana` reads it from `/etc/localtime`; a plain `docker compose up` uses `UTC`. |
 
 To change or add a panel, start Grafana with edit rights, edit in the browser,
-then copy the dashboard JSON (Export, then Export as JSON) over the file:
+then copy the dashboard JSON (Export, then Export as code, then Copy to
+clipboard) over the file:
 
 ```console
 $ GRAFANA_ROLE=Admin make grafana
@@ -137,7 +161,7 @@ Optional, in `~/.config/claude-dashboard/config.json`. Environment variables
 
 | Key | Default | Meaning |
 |---|---|---|
-| `github_org` | empty | Org for the weekly adoption chart. Empty skips it. |
+| `github_org` | empty | Org for the "Org share that says Claude Code" chart. Empty leaves that chart with no data. |
 | `data_dir` | `~/.local/share/claude-dashboard` | The SQLite file |
 | `github_backfill_months` | `24` | How far back the first PR sync reaches |
 

@@ -2544,7 +2544,8 @@
           "mode": "multi",
           "sort": "desc"
         }
-      }
+      },
+      "description": "Of the pull requests merged in your GitHub org each week, the share that say Claude Code. Needs github_org in the collector's config; with no org it has no data."
     },
     {
       "id": 39,
