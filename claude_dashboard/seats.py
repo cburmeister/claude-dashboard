@@ -6,7 +6,9 @@ from api.anthropic.com/api/oauth/usage). The dashboard never calls that
 endpoint itself. When any cache is older than REFRESH_AFTER it runs
 `claude-account list`, which refreshes each cache that is over a minute old.
 It does so at most once per REFRESH_AFTER, so a seat that cannot be refreshed
-(its sign-in has ended) costs one attempt every five minutes and no more.
+costs one attempt every five minutes and no more. That is the usual state of
+a seat that has been idle for about 8 hours: its access token has lapsed, and
+only a Claude Code session on that seat renews it.
 
 A seat nobody is using has no tool keeping its cache fresh. Waiting until
 every cache was stale left such a seat unread for as long as another seat

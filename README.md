@@ -75,11 +75,16 @@ Notes on what the numbers mean:
   "Collector". The counts start when this version first runs.
 - **Quota** history starts when the collector first runs, and it fills in only
   while the collector runs. The collector never calls the usage endpoint
-  itself. When every cache is more than 5 minutes old it runs
-  `claude-account list`, which refreshes a cache only when it is more than a
-  minute old. This needs
+  itself. When any cache is more than 5 minutes old it runs
+  `claude-account list`, at most once in 5 minutes; that refreshes each cache
+  that is more than a minute old. This needs
   [claude-account-failover](https://github.com/cburmeister/claude-account-failover);
   without it the collector only reads the caches.
+- **A seat you have not used for about 8 hours has no new reading.**
+  `claude-account` reads a seat's quota with that seat's access token, which
+  lasts about 8 hours and is renewed only when Claude Code runs on that seat.
+  The seat is still signed in. Until you use it again, the board keeps its
+  last reading, says how old it is, and shows 0 for a limit that has reset.
 - **Time to merge** is from opened to merged. Draft PRs count from when they
   were opened. The board also shows ready-to-merge time and time to first
   review by someone else.
