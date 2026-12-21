@@ -1,4 +1,5 @@
 import json
+import os
 import sqlite3
 import tempfile
 import unittest
@@ -167,6 +168,34 @@ class SameAccountTest(unittest.TestCase):
                 transcripts.sync_accounts(conn)
                 self.assertEqual({r[0]: r[1] for r in conn.execute("SELECT uuid, n FROM accounts")},
                                  {"acct-home": 1, "acct-other": 3})
+
+
+class StaleSeatTest(unittest.TestCase):
+    def test_one_stale_seat_is_refreshed_while_another_is_fresh(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            dirs = [(1, tmp / "claude-1", None), (2, tmp / "claude-2", None)]
+            tool = tmp / "claude-account"
+            tool.write_text("#!/bin/sh\necho ran >> \"$(dirname \"$0\")/runs\"\n")
+            tool.chmod(0o755)
+            runs = lambda: len((tmp / "runs").read_text().split()) if (tmp / "runs").exists() else 0
+            with mock.patch.object(config, "account_dirs", lambda: dirs), \
+                    mock.patch.object(config, "user_temp_dir", lambda: tmp), \
+                    mock.patch.object(seats.shutil, "which", lambda name: str(tool)), \
+                    mock.patch.object(seats, "_last_refresh", 0.0):
+                fresh, stale = seats.cache_path(1, dirs[0][1]), seats.cache_path(2, dirs[1][1])
+                fresh.write_text("{}")
+                stale.write_text("{}")
+                now = fresh.stat().st_mtime
+                os.utime(stale, (now - 3 * 86400, now - 3 * 86400))
+                self.assertTrue(seats.refresh_if_stale(now))        # seat 2 is stale, seat 1 is not
+                self.assertFalse(seats.refresh_if_stale(now + 60))   # not again within five minutes
+                self.assertTrue(seats.refresh_if_stale(now + 301))
+                self.assertEqual(runs(), 2)
+                os.utime(stale, (now + 301, now + 301))
+                os.utime(fresh, (now + 301, now + 301))
+                self.assertFalse(seats.refresh_if_stale(now + 500))  # every cache is fresh: nothing to do
+                self.assertEqual(runs(), 2)
 
 
 class UnpricedTest(unittest.TestCase):

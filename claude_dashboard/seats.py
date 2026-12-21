@@ -3,9 +3,14 @@
 The numbers come from the cache that the status line, claude-usage and
 claude-account already keep in $TMPDIR (one JSON file per account, written
 from api.anthropic.com/api/oauth/usage). The dashboard never calls that
-endpoint itself. When every cache is older than REFRESH_AFTER it runs
-`claude-account list`, which refreshes each cache that is over a minute old,
-so the endpoint is not asked harder than those tools already ask it.
+endpoint itself. When any cache is older than REFRESH_AFTER it runs
+`claude-account list`, which refreshes each cache that is over a minute old.
+It does so at most once per REFRESH_AFTER, so a seat that cannot be refreshed
+(its sign-in has ended) costs one attempt every five minutes and no more.
+
+A seat nobody is using has no tool keeping its cache fresh. Waiting until
+every cache was stale left such a seat unread for as long as another seat
+was in use.
 """
 import hashlib
 import json
@@ -44,15 +49,21 @@ def _epoch_ms(iso):
         return None
 
 
-def refresh_if_stale():
+_last_refresh = 0.0
+
+
+def refresh_if_stale(now=None):
+    """Ask claude-account to refresh the caches when one is stale. True when it ran."""
+    global _last_refresh
     caches = [cache_path(n, d) for n, d, _ in config.account_dirs()]
-    now = time.time()
+    now = time.time() if now is None else now
     ages = [now - p.stat().st_mtime if p.exists() else 1e9 for p in caches]
-    if min(ages) < REFRESH_AFTER:
+    if not ages or max(ages) < REFRESH_AFTER or now - _last_refresh < REFRESH_AFTER:
         return False
     tool = shutil.which("claude-account") or str(config.HOME / "bin" / "claude-account")
     if not os.access(tool, os.X_OK):
         return False
+    _last_refresh = now
     try:
         subprocess.run([tool, "list"], capture_output=True, timeout=60)
     except (OSError, subprocess.SubprocessError):
