@@ -13,6 +13,10 @@ machine and keeps what it reads there. It calls out for three things only:
 GitHub for your pull requests, Anthropic for your quota (through
 `claude-account`), and grafana.com one time for the SQLite plugin.
 
+![The top of the board: figures, what is running now, plan limits per seat, and the supervisor numbers](docs/board-top.png)
+
+The pictures on this page show made-up data.
+
 It has two parts:
 
 - **A collector.** One Python process with no dependencies outside the standard
@@ -52,6 +56,10 @@ The board starts with eight figures, each against the period before. Eleven
 groups follow: Now, Plan limits, Supervisor, Spend, Sessions, Rhythm, Pull
 requests, Tools, Artifacts, The last year and Collector. Each card says what
 it shows: hover the `i` next to its title.
+
+![Spend by model, project and seat, tokens, the cache hit rate, and the session tables](docs/board-spend-sessions.png)
+
+![Pull requests: merged per week, time to merge, two years of merges, and the open and merged lists; then the tools](docs/board-prs-tools.png)
 
 The limit forecast is a straight line from the start of each limit's window
 through its latest reading. Buckets are cut in UTC, and sums are exact to the
@@ -181,6 +189,7 @@ grafana/
   compose.yaml     Grafana in Docker
   provisioning/    the SQLite data source and the dashboard folder
   dashboards/      the board
+docs/              the pictures on this page
 tests/             python3 -m unittest discover -s tests
 ```
 
