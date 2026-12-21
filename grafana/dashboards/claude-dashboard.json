@@ -239,7 +239,7 @@
     },
     {
       "id": 3,
-      "title": "Lines changed",
+      "title": "Lines",
       "type": "stat",
       "datasource": {
         "type": "frser-sqlite-datasource",
@@ -259,8 +259,8 @@
             "uid": "claude-dashboard"
           },
           "queryType": "time series",
-          "rawQueryText": "select $__from / 1000 as time, (select coalesce(sum(s.lines_added), 0) + coalesce(sum(s.lines_removed), 0) from sessions s where s.session_id in (select m.session_id from message_hours m where m.h >= (($__from - ($__to - $__from))) / 3600000 and m.h <= ($__from) / 3600000) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring})))) as \"Lines changed\" union all select $__to / 1000, (select coalesce(sum(s.lines_added), 0) + coalesce(sum(s.lines_removed), 0) from sessions s where s.session_id in (select m.session_id from message_hours m where m.h >= ($__from) / 3600000 and m.h <= ($__to) / 3600000) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring})))) order by 1",
-          "queryText": "select $__from / 1000 as time, (select coalesce(sum(s.lines_added), 0) + coalesce(sum(s.lines_removed), 0) from sessions s where s.session_id in (select m.session_id from message_hours m where m.h >= (($__from - ($__to - $__from))) / 3600000 and m.h <= ($__from) / 3600000) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring})))) as \"Lines changed\" union all select $__to / 1000, (select coalesce(sum(s.lines_added), 0) + coalesce(sum(s.lines_removed), 0) from sessions s where s.session_id in (select m.session_id from message_hours m where m.h >= ($__from) / 3600000 and m.h <= ($__to) / 3600000) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring})))) order by 1",
+          "rawQueryText": "select $__from / 1000 as time, (select coalesce(sum(s.lines_added), 0) + coalesce(sum(s.lines_removed), 0) from sessions s where s.session_id in (select m.session_id from message_hours m where m.h >= (($__from - ($__to - $__from))) / 3600000 and m.h <= ($__from) / 3600000) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring})))) as \"Lines\" union all select $__to / 1000, (select coalesce(sum(s.lines_added), 0) + coalesce(sum(s.lines_removed), 0) from sessions s where s.session_id in (select m.session_id from message_hours m where m.h >= ($__from) / 3600000 and m.h <= ($__to) / 3600000) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring})))) order by 1",
+          "queryText": "select $__from / 1000 as time, (select coalesce(sum(s.lines_added), 0) + coalesce(sum(s.lines_removed), 0) from sessions s where s.session_id in (select m.session_id from message_hours m where m.h >= (($__from - ($__to - $__from))) / 3600000 and m.h <= ($__from) / 3600000) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring})))) as \"Lines\" union all select $__to / 1000, (select coalesce(sum(s.lines_added), 0) + coalesce(sum(s.lines_removed), 0) from sessions s where s.session_id in (select m.session_id from message_hours m where m.h >= ($__from) / 3600000 and m.h <= ($__to) / 3600000) and ('__all__' in (${project:sqlstring}) or s.project in (${project:sqlstring})) and ('__all__' in (${seat:sqlstring}) or s.account in (select uuid from accounts where cast(n as text) in (${seat:sqlstring})))) order by 1",
           "timeColumns": [
             "time"
           ]
@@ -899,7 +899,11 @@
         }
       ],
       "fieldConfig": {
-        "defaults": {},
+        "defaults": {
+          "custom": {
+            "minWidth": 60
+          }
+        },
         "overrides": [
           {
             "matcher": {
