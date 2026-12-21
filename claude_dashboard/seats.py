@@ -61,8 +61,12 @@ def refresh_if_stale():
 
 
 def read_caches():
-    """Current quota per account: [{n, email, updated, limits, extra}]."""
-    out = []
+    """Current quota per login: [{n, email, updated, limits, extra, same_as}].
+
+    `same_as` is the lower-numbered seat that is signed in as the same account, when
+    there is one. Its numbers are that seat's numbers, not a second quota.
+    """
+    out, first = [], {}
     for n, d, cfg in config.account_dirs():
         path = cache_path(n, d)
         try:
@@ -88,16 +92,24 @@ def read_caches():
             extra = {"used": (eu.get("used_credits") or 0) / scale,
                      "limit": eu["monthly_limit"] / scale if eu.get("monthly_limit") is not None else None,
                      "currency": eu.get("currency") or "USD"}
+        uuid = acct.get("accountUuid")
         out.append({"n": n, "email": acct.get("emailAddress"), "role": acct.get("organizationRole"),
-                    "uuid": acct.get("accountUuid"), "updated": updated, "limits": limits, "extra": extra})
+                    "uuid": uuid, "updated": updated, "limits": limits, "extra": extra,
+                    "same_as": first.get(uuid) if uuid else None})
+        if uuid:
+            first.setdefault(uuid, n)
     return out
 
 
 def sample(conn):
-    """Store a reading for each account whose cache changed since the last one."""
+    """Store a reading for each account whose cache changed since the last one.
+
+    A seat signed in as another seat's account is skipped: its reading is that
+    account's, and it would be stored under the wrong seat.
+    """
     added = 0
     for seat in read_caches():
-        if not seat["updated"] or not seat["limits"]:
+        if not seat["updated"] or not seat["limits"] or seat["same_as"]:
             continue
         last = conn.execute("SELECT max(ts) FROM seat_samples WHERE account = ?", (seat["n"],)).fetchone()[0]
         if last is not None and seat["updated"] <= last:

@@ -175,6 +175,39 @@ export function TopBar({ d, filters, setFilter, fetchedAt, failing, mode, setRef
   )
 }
 
+/** Models the price table does not list: what each counts as, and what to do about it. */
+function UnpricedNote({ models }: { models: NonNullable<Dashboard["unpriced"]> }) {
+  return (
+    <p>
+      {models.map(m => (
+        <span key={m.id}>
+          {m.priced_as == null
+            ? <>No price for <code className="font-mono">{m.id}</code>: its {fmt.int(m.responses)} responses ({fmt.compact(m.tokens)} tokens) in this range count as $0. </>
+            : <><code className="font-mono">{m.id}</code> is not in the price table: its {fmt.int(m.responses)} responses in this range are priced as <code className="font-mono">{m.priced_as}</code>, {fmt.usd(m.cost)}. </>}
+        </span>
+      ))}
+      Add {models.length > 1 ? "them" : "it"} to <code className="font-mono">PRICES</code> in <code className="font-mono">claude_dashboard/config.py</code> and restart: the stored costs are recomputed.
+    </p>
+  )
+}
+
+/** What the transcript reader used, could not use, and met for the first time. */
+function ReaderNote({ r }: { r: NonNullable<Dashboard["reader"]> }) {
+  const share = (s: { lines: number; used: number }) => (s.lines ? fmt.pct(s.used / s.lines) : "–")
+  return (
+    <p>
+      Transcript reader, last 7 days: used {fmt.int(r.week.used)} of {fmt.int(r.week.lines)} lines ({share(r.week)}
+      {r.before.lines > 0 && <>, {share(r.before)} in the 28 days before</>}).{" "}
+      <span className={cn(r.week.unusable > 0 && "text-critical")}>
+        {r.week.unusable > 0
+          ? <>{fmt.int(r.week.unusable)} records it reads were in a shape it could not use: {r.unusable.map(t => `${t.type} (${fmt.int(t.n)})`).join(", ")}.</>
+          : <>None were in a shape it could not use.</>}
+      </span>
+      {r.new_types.length > 0 && <> Record types first met in the last 14 days: {r.new_types.map(t => `${t.type} (${fmt.int(t.n)})`).join(", ")}.</>}
+    </p>
+  )
+}
+
 export function Footer({ d }: { d: Dashboard }) {
   const h = d.health
   return (
@@ -192,6 +225,8 @@ export function Footer({ d }: { d: Dashboard }) {
         {fmt.int(h.rows.messages)} responses, {fmt.int(h.rows.tool_calls)} tool calls, {fmt.int(h.rows.prs)} PRs.{" "}
         Store {fmt.compact(h.db_bytes)}B. Query {d.query_ms} ms.
       </p>
+      {d.reader && <ReaderNote r={d.reader} />}
+      {d.unpriced && <UnpricedNote models={d.unpriced} />}
     </footer>
   )
 }

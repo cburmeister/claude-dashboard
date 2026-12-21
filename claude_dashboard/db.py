@@ -1,5 +1,6 @@
 """The SQLite store. One file, WAL mode, one connection per thread."""
 import sqlite3
+import time
 
 from . import config
 
@@ -33,6 +34,13 @@ CREATE TABLE IF NOT EXISTS message_hours (
 ) WITHOUT ROWID;
 DROP INDEX IF EXISTS messages_session;
 CREATE INDEX IF NOT EXISTS messages_session_ts ON messages(session_id, ts);
+
+-- What the transcript reader did with each line, by the day it read the line and the record type:
+-- used, skipped (a type the dashboard does not read) or unusable (a type it reads, in a shape it could not).
+CREATE TABLE IF NOT EXISTS reader_days (
+  day INTEGER NOT NULL, type TEXT NOT NULL, state TEXT NOT NULL, n INTEGER NOT NULL,
+  PRIMARY KEY (day, type, state)
+) WITHOUT ROWID;
 
 CREATE TABLE IF NOT EXISTS sessions (
   session_id TEXT PRIMARY KEY, cwd TEXT, project TEXT, account TEXT, title TEXT,
@@ -120,7 +128,37 @@ def connect():
         with conn:
             refresh_hours(conn)
             set_meta(conn, "hours_version", HOURS_VERSION)
+    if get_meta(conn, "prices_version") != config.prices_version():
+        with conn:
+            reprice(conn)
+            set_meta(conn, "prices_version", config.prices_version())
     return conn
+
+
+def reprice(conn):
+    """Recompute every stored cost from the price table. Returns the number of responses that changed.
+
+    Costs are stored when a response is read. Without this, a model added to the table later would keep
+    the $0 it was stored with.
+    """
+    changed = []
+    for r in conn.execute("SELECT id, model, input, output, cache_read, cache_5m, cache_1h, fast, cost FROM messages"):
+        cost = config.cost(r["model"], r["input"] or 0, r["output"] or 0, r["cache_read"] or 0, r["cache_5m"] or 0,
+                           r["cache_1h"] or 0, bool(r["fast"]))
+        if abs(cost - (r["cost"] or 0)) > 1e-12:
+            changed.append((cost, r["id"]))
+    if changed:
+        conn.executemany("UPDATE messages SET cost = ? WHERE id = ?", changed)
+        refresh_hours(conn)
+    return len(changed)
+
+
+def count_lines(conn, counts, now=None):
+    """Add what the reader did with a batch of lines to today's row for each record type."""
+    day = int(time.mktime(time.localtime(now)[:3] + (0, 0, 0, 0, 0, -1))) * 1000
+    conn.executemany("""INSERT INTO reader_days VALUES (?, ?, ?, ?)
+        ON CONFLICT(day, type, state) DO UPDATE SET n = n + excluded.n""",
+                     [(day, typ, state, n) for (typ, state), n in counts.items()])
 
 
 def refresh_hours(conn, since=None):

@@ -80,6 +80,8 @@ export type Seat = {
   updated: number | null
   limits: Limit[]
   extra: { used: number; limit: number | null; currency: string } | null
+  /** The lower-numbered seat signed in as the same account, when there is one. */
+  same_as?: number | null
 }
 
 export type Session = {
@@ -137,6 +139,28 @@ export type TaskStatus = {
   duration_ms: number | null
 }
 
+/** A model with responses in range that the price table does not list. */
+export type Unpriced = {
+  model: string
+  id: string
+  /** The table entry whose price it borrows, a guess. Null when it has no price and counts as $0. */
+  priced_as: string | null
+  responses: number
+  tokens: number
+  cost: number
+}
+
+type ReaderSpan = { lines: number; used: number; unusable: number }
+
+/** What the transcript reader did with the lines it read: the last 7 days against the 28 before. */
+export type Reader = {
+  since: number
+  week: ReaderSpan
+  before: ReaderSpan
+  unusable: { type: string; n: number }[]
+  new_types: { type: string; first: number; n: number }[]
+}
+
 export type Dashboard = {
   range: Range
   unit: Unit
@@ -173,6 +197,8 @@ export type Dashboard = {
   org: { org: string; weeks: { week: number; merged: number; merged_claude: number }[] }
   filters: { projects: string[]; accounts: { n: number; email: string | null; role: string | null }[] }
   health: { rows: Record<string, number>; first_message: number | null; first_prompt: number | null; db_bytes: number | null }
+  unpriced?: Unpriced[] | null
+  reader?: Reader | null
   status: Record<string, TaskStatus>
   query_ms: number
 }

@@ -58,6 +58,17 @@ Notes on what the numbers mean:
   (`claude_dashboard/config.py`). On a subscription it is not what you paid.
   Per-session totals match Claude Code's own per-session cost records: the
   median ratio is 1.00 for Opus 5.5 and 0.99 for Fable 5.1 and 5.2.
+- **A model the price table does not list** is never silent. One with no entry
+  counts as $0. One that only starts with an entry's name, as a new minor
+  version does (`claude-opus-5-6` and `claude-opus-5`), borrows that entry's
+  price. The spend figure and the page footer name both kinds. Costs are
+  stored when a response is read, and recomputed on the next start after the
+  table changes, so adding the model corrects the past as well.
+- **Transcript reader.** The transcript format is internal to Claude Code and
+  can change. The footer shows, for the last 7 days, how many lines the reader
+  used, how many records of a type it reads were in a shape it could not use
+  (0 is normal), and any record type it first met in the last 14 days. The
+  counts start when this version first runs, by the day a line was read.
 - **Quota** history starts when the dashboard first runs, and it fills in only
   while the dashboard runs. The dashboard never calls the usage endpoint
   itself. When every cache is more than 5 minutes old it runs

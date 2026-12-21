@@ -6,7 +6,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest import mock
 
-from claude_dashboard import api, config, db, supervisor, transcripts
+from claude_dashboard import api, config, db, seats, supervisor, transcripts
 
 
 def line(**rec):
@@ -171,6 +171,122 @@ class SupervisorTest(unittest.TestCase):
         self.assertEqual(b["bins"][0], 1)
 
 
+class SameAccountTest(unittest.TestCase):
+    def test_second_login_as_the_home_account_is_not_a_second_seat(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            dirs = []
+            for n, uuid in ((1, "acct-home"), (2, "acct-home"), (3, "acct-other")):
+                d = tmp / f"claude-{n}"
+                d.mkdir()
+                (d / ".claude.json").write_text(json.dumps({"oauthAccount": {
+                    "accountUuid": uuid, "emailAddress": f"{uuid}@example.com", "organizationRole": "user"}}))
+                dirs.append((n, d, d / ".claude.json"))
+            with mock.patch.object(config, "DATA_DIR", tmp / "data"), \
+                    mock.patch.object(config, "DB_PATH", tmp / "data" / "d.db"), \
+                    mock.patch.object(config, "account_dirs", lambda: dirs), \
+                    mock.patch.object(config, "user_temp_dir", lambda: tmp):
+                for n, d, _ in dirs:
+                    seats.cache_path(n, d).write_text(json.dumps({"limits": [{"kind": "session", "percent": 40}]}))
+                self.assertEqual([(s["n"], s["same_as"]) for s in seats.read_caches()], [(1, None), (2, 1), (3, None)])
+                conn = db.connect()
+                self.assertEqual(seats.sample(conn), 2)
+                self.assertEqual([r[0] for r in conn.execute("SELECT DISTINCT account FROM seat_samples ORDER BY 1")],
+                                 [1, 3])
+                transcripts.sync_accounts(conn)
+                self.assertEqual({r[0]: r[1] for r in conn.execute("SELECT uuid, n FROM accounts")},
+                                 {"acct-home": 1, "acct-other": 3})
+                current = api.seat_section(conn, mock.Mock(account=None), 0, 2**62)["current"]
+                self.assertEqual([s.get("same_as") for s in current], [None, 1, None])
+
+
+class UnpricedTest(unittest.TestCase):
+    def test_unknown_model_is_reported_then_repriced_when_the_table_has_it(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            proj = tmp / "projects" / "-repo"
+            proj.mkdir(parents=True)
+            now = datetime.now().astimezone()
+            when = (now - timedelta(minutes=20)).isoformat()
+            (proj / "s1.jsonl").write_text("\n".join([
+                assistant("m1", when, []),
+                assistant("m2", when, [], model="claude-next-9"),
+                assistant("m3", when, [], model="claude-next-9", sid="s2"),
+                # A new minor version borrows the price of the entry it starts with.
+                assistant("m4", when, [], model="claude-opus-5-6[1m]",
+                          usage={"input_tokens": 10, "output_tokens": 10}),
+                # A dated id is its base model, and is in the table.
+                assistant("m5", when, [], model="claude-haiku-4-5-20251001"),
+            ]) + "\n")
+            priced = config.cost("claude-opus-5-5", 10, 100, 1000, 0, 200) + \
+                config.cost("claude-haiku-4-5", 10, 100, 1000, 0, 200)
+            guessed = config.cost("claude-opus-5", 10, 10, 0, 0, 0)
+            with mock.patch.object(config, "DATA_DIR", tmp / "data"), \
+                    mock.patch.object(config, "DB_PATH", tmp / "data" / "d.db"), \
+                    mock.patch.object(config, "projects_dirs", lambda: [tmp / "projects"]), \
+                    mock.patch.object(config, "history_files", lambda: []), \
+                    mock.patch.object(config, "account_dirs", lambda: []):
+                conn = db.connect()
+                transcripts.ingest_transcripts(conn)
+                d = api.dashboard(conn, "24h")
+                self.assertAlmostEqual(d["kpis"]["cost"], priced + guessed)  # the unknown model counts as $0
+                self.assertEqual([(m["id"], m["priced_as"], m["responses"]) for m in d["unpriced"]],
+                                 [("claude-next-9", None, 2), ("claude-opus-5-6", "claude-opus-5", 1)])
+                self.assertEqual([round(m["cost"], 6) for m in d["unpriced"]], [0, round(guessed, 6)])
+                # Outside the range there is nothing to report.
+                self.assertIsNone(api.unpriced(conn, api.Q(), 0, 1000))
+                conn.close()
+                # The table gains the model: stored costs are recomputed on the next connect.
+                with mock.patch.dict(config.PRICES, {"claude-next-9": (1.0, 5.0, 0.1), "claude-opus-5-6": (3.0, 15.0, 0.3)}):
+                    conn = db.connect()
+                    d = api.dashboard(conn, "24h")
+                    self.assertIsNone(d["unpriced"])
+                    self.assertAlmostEqual(d["kpis"]["cost"],
+                                           priced + 2 * config.cost("claude-next-9", 10, 100, 1000, 0, 200)
+                                           + config.cost("claude-opus-5-6", 10, 10, 0, 0, 0))
+                    self.assertEqual(db.reprice(conn), 0)  # nothing left to change
+                    conn.close()
+
+
+class ReaderCountsTest(unittest.TestCase):
+    def test_lines_are_counted_as_used_skipped_or_unusable(self):
+        text = transcript() + "\n".join([
+            line(type="brand-new", sessionId="s1"),
+            line(sessionId="s1", type="later-type", note="the type key does not lead the line"),
+            line(type="system", subtype="away_summary", sessionId="s1"),
+            line(type="user", sessionId="s1", message={"role": "user", "content": "a prompt"}),
+            line(type="assistant", sessionId="s1", timestamp="2026-12-01T10:00:00+00:00",
+                 message={"id": "m8", "model": "claude-opus-5-5", "content": []}),  # no usage
+            line(type="system", subtype="turn_duration", durationMs=5, sessionId="s1"),  # no uuid
+            "not json",
+        ]) + "\n"
+        counts = transcripts.parse_lines(text.encode(), "/x/s1.jsonl")["counts"]
+        self.assertEqual(dict(counts), {
+            ("session-owner", "used"): 1, ("ai-title", "used"): 1, ("assistant", "used"): 3, ("user", "used"): 2,
+            ("system:turn_duration", "used"): 1, ("system:compact_boundary", "used"): 1, ("cost-state", "used"): 1,
+            ("assistant:synthetic", "skipped"): 1, ("brand-new", "skipped"): 1, ("later-type", "skipped"): 1,
+            ("system:away_summary", "skipped"): 1, ("user", "skipped"): 1, ("(not JSON)", "skipped"): 1,
+            ("assistant", "unusable"): 1, ("system:turn_duration", "unusable"): 1})
+
+    def test_report_names_unusable_records_and_new_types(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            tmp = Path(tmp)
+            with mock.patch.object(config, "DATA_DIR", tmp), mock.patch.object(config, "DB_PATH", tmp / "d.db"):
+                conn = db.connect()
+                self.assertIsNone(api.reader(conn, 0))
+                day = 86_400_000
+                now = 100 * day
+                with conn:
+                    db.count_lines(conn, {("assistant", "used"): 30, ("mode", "skipped"): 70}, (now - 40 * day) / 1000)
+                    db.count_lines(conn, {("assistant", "used"): 10, ("mode", "skipped"): 20,
+                                          ("assistant", "unusable"): 4, ("api-request", "skipped"): 6}, now / 1000 - 3600)
+                r = api.reader(conn, now)
+                self.assertEqual((r["week"]["lines"], r["week"]["used"], r["week"]["unusable"]), (40, 10, 4))
+                self.assertEqual(r["unusable"], [{"type": "assistant", "n": 4}])
+                self.assertEqual([(t["type"], t["n"]) for t in r["new_types"]], [("api-request", 6)])
+                conn.close()
+
+
 class EndToEndTest(unittest.TestCase):
     def test_ingest_then_dashboard(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -216,6 +332,9 @@ class EndToEndTest(unittest.TestCase):
                 self.assertEqual(len(deep["pr_weeks"]["weeks"]), 104)
                 self.assertEqual(deep["trouble"]["compactions"], 1)
                 self.assertEqual((d["supervisor"]["pairs"], d["supervisor"]["busy"]["hours"]), (0, 0))
+                self.assertIsNone(d["unpriced"])
+                self.assertEqual((d["reader"]["week"]["unusable"], d["reader"]["new_types"]), (0, []))
+                self.assertGreater(d["reader"]["week"]["used"], 0)
                 json.dumps(d)  # the payload serializes
 
 

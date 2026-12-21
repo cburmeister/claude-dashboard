@@ -445,6 +445,64 @@ def health(conn):
     }
 
 
+TOKENS = "input + output + cache_read + cache_5m + cache_1h"
+
+
+def unpriced(conn, q, a, b):
+    """Models with responses in [a, b) that the price table does not list, or None when it lists them all.
+
+    A model with no entry at all counts as $0 in every other number (`priced_as` is None). One that only
+    matches an entry by prefix, as a new minor version does, is priced as that entry: a guess.
+    """
+    models = {r[0]: config.assumed_price(r[0]) for r in conn.execute("SELECT DISTINCT model FROM message_hours")
+              if r[0] and (config.model_key(r[0]) is None or config.assumed_price(r[0]))}
+    if not models:
+        return None
+    resp, args = responses(q, a, b)
+    rows = conn.execute(f"""SELECT model, sum(n) n, sum({TOKENS}) tokens, sum(cost) cost FROM ({resp})
+        WHERE model IN ({",".join("?" * len(models))}) GROUP BY 1""", args + list(models)).fetchall()
+    out = {}
+    for r in rows:  # claude-x[1m] and claude-x are one model
+        base = r["model"].split("[")[0]
+        m = out.setdefault(base, {"model": model_name(base), "id": base, "priced_as": models[r["model"]],
+                                  "responses": 0, "tokens": 0, "cost": 0})
+        m["responses"] += r["n"]
+        m["tokens"] += r["tokens"] or 0
+        m["cost"] += r["cost"] or 0
+    return sorted(out.values(), key=lambda m: -m["tokens"]) or None
+
+
+READER_WEEK = 7 * 86_400_000
+# Record types met in the first days of counting are the baseline, not news.
+READER_SETTLE = 3 * 86_400_000
+
+
+def reader(conn, now):
+    """What the transcript reader did with the lines it read, or None before the first count.
+
+    `week` is the last 7 days and `before` the 28 days before them: lines read, lines used, and records of
+    a type the dashboard reads that it could not use. `unusable` names those for the week. `new_types` are
+    record types first met in the last 14 days, once counting has run for 3 days.
+    """
+    since = conn.execute("SELECT min(day) FROM reader_days").fetchone()[0]
+    if since is None:
+        return None
+
+    def span(a, b):
+        r = conn.execute("""SELECT coalesce(sum(n), 0) lines, coalesce(sum(n) FILTER (WHERE state = 'used'), 0) used,
+            coalesce(sum(n) FILTER (WHERE state = 'unusable'), 0) unusable
+            FROM reader_days WHERE day >= ? AND day < ?""", (a, b)).fetchone()
+        return dict(r)
+    week = now - READER_WEEK
+    unusable = [dict(r) for r in conn.execute("""SELECT type, sum(n) n FROM reader_days
+        WHERE state = 'unusable' AND day >= ? GROUP BY 1 ORDER BY 2 DESC""", (week,))]
+    new_types = [dict(r) for r in conn.execute("""SELECT type, min(day) first, sum(n) n FROM reader_days
+        GROUP BY 1 HAVING min(day) > ? AND min(day) >= ? ORDER BY 3 DESC""",
+                                               (since + READER_SETTLE, now - 2 * READER_WEEK))]
+    return {"since": since, "week": span(week, now + 1), "before": span(week - 4 * READER_WEEK, week),
+            "unusable": unusable, "new_types": new_types}
+
+
 def filters(conn):
     r, ra = responses(Q(), ms(datetime.now() - timedelta(days=90)), ms(datetime.now()) + db.HOUR_MS)
     projects = [row[0] for row in conn.execute(f"""SELECT s.project FROM ({r}) m JOIN sessions s USING (session_id)
@@ -537,6 +595,8 @@ def dashboard(conn, range_key="7d", account=None, project=None, status=None, uni
         "org": org_section(conn, weeks=max(13, len(starts) if unit == "week" else 26)),
         "filters": filters(conn),
         "health": health(conn),
+        "unpriced": unpriced(conn, q, a, now),
+        "reader": reader(conn, now),
         "status": status or {},
     }
     out["query_ms"] = round((time.perf_counter() - started) * 1000, 1)

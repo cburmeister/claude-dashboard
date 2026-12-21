@@ -35,6 +35,19 @@ export function RunningNow({ d }: { d: Dashboard }) {
 export function SeatLimits({ d, seat }: { d: Dashboard; seat: Seat }) {
   const now = useNow(30_000)
   const x = seat.extra
+  if (seat.same_as) {
+    return (
+      <ChartCard title={`Seat ${seat.n}`} figure={`same account as seat ${seat.same_as}`}
+        description={[seat.email, seat.role].filter(Boolean).join(" · ")}>
+        <Empty>
+          <span>
+            Seat {seat.n} is signed in as the same account as seat {seat.same_as}, so it has no quota of its own.
+            Sign it in as the other account: <code className="font-mono text-foreground">claude-account login {seat.n}</code>
+          </span>
+        </Empty>
+      </ChartCard>
+    )
+  }
   return (
     <ChartCard title={`Seat ${seat.n}${seat.n === 1 ? " · home" : ""}`} figure={seat.updated ? `read ${fmt.ago(seat.updated)}` : undefined}
       description={[seat.email, seat.role].filter(Boolean).join(" · ")}>

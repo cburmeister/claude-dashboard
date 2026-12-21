@@ -8,7 +8,13 @@ Only the record types the dashboard uses are parsed. The rest are skipped on a
 substring check, which keeps the first run to seconds instead of minutes:
 tool results hold most of the bytes and are parsed only when they carry an
 error flag or an artifact link.
+
+Every line is also counted by record type as used, skipped or unusable
+(db.reader_days), so a change in the transcript format shows up as a number:
+records of a type the dashboard reads that it could not use, or a type it has
+not met before.
 """
+import collections
 import json
 import os
 import re
@@ -20,6 +26,9 @@ from . import config, db
 
 ARTIFACT_URL = re.compile(rb"https://claude\.ai/(?:code/)?artifact/[A-Za-z0-9-]+")
 ARTIFACT_TOOLS = {"Artifact", "mcp__main__Artifact"}
+# A skipped line this short is parsed to name its record type; a longer one is named only when the type leads it.
+NAME_UNDER = 4096
+LEADING_TYPE = re.compile(rb'\{"type":"([^"\\]+)"')
 SUBCOMMAND_TOOLS = {"gh", "git", "npm", "npx", "make", "docker", "uv", "kubectl", "claude-account", "bd", "just", "pnpm", "yarn", "brew", "aws", "terraform"}
 
 
@@ -92,11 +101,28 @@ def tool_detail(name, inp):
     return None, None
 
 
+def skipped_type(raw):
+    """The record type of a line the reader does not use, for the reader counts."""
+    m = LEADING_TYPE.match(raw)
+    if m and m.group(1) != b"system":
+        return m.group(1).decode()
+    if len(raw) > NAME_UNDER:
+        return "(long)"
+    try:
+        rec = json.loads(raw)
+    except ValueError:
+        return "(not JSON)"
+    if not isinstance(rec, dict) or not rec.get("type"):
+        return "(no type)"
+    return f"system:{rec.get('subtype')}" if rec["type"] == "system" else str(rec["type"])
+
+
 def parse_lines(data, path_hint=""):
     """Parse a block of complete JSONL lines into rows for each table."""
     sidechain_file = "/subagents/" in path_hint
     out = {"messages": {}, "tool_calls": [], "tool_errors": [], "artifacts": [], "turns": [],
-           "events": [], "sessions": {}}
+           "events": [], "sessions": {}, "counts": collections.Counter()}
+    counts = out["counts"]
 
     def session(sid):
         return out["sessions"].setdefault(sid, {})
@@ -108,32 +134,45 @@ def parse_lines(data, path_hint=""):
             kind = "assistant"
         elif b'"type":"user"' in raw:
             if b'"is_error":true' not in raw and not (b'"tool_use_id"' in raw and b"artifact/" in raw):
+                counts["user", "skipped"] += 1
                 continue
             kind = "user"
         elif b'"type":"system"' in raw:
             if not (b'"subtype":"turn_duration"' in raw or b'"subtype":"compact_boundary"' in raw
                     or b'"subtype":"api_error"' in raw):
+                counts[skipped_type(raw), "skipped"] += 1
                 continue
             kind = "system"
         elif b'"type":"session-owner"' in raw or b'"type":"cost-state"' in raw or b'"type":"ai-title"' in raw:
             kind = "meta"
         else:
+            counts[skipped_type(raw), "skipped"] += 1
             continue
         try:
             rec = json.loads(raw)
         except ValueError:
+            counts[kind, "unusable"] += 1
             continue
+        label = f"system:{rec.get('subtype')}" if kind == "system" else str(rec.get("type") or kind)
         sid = rec.get("sessionId") or rec.get("session_id")
         if not sid:
+            counts[label, "unusable"] += 1
             continue
         t = ts_ms(rec.get("timestamp"))
+        state = "skipped"
 
         if kind == "assistant":
             msg = rec.get("message") or {}
             model = msg.get("model")
             usage = msg.get("usage") or {}
             side = 1 if (rec.get("isSidechain") or sidechain_file) else 0
-            if model and model != "<synthetic>" and usage and t:
+            if model == "<synthetic>":
+                label = "assistant:synthetic"
+            elif not (model and usage and t):
+                state = "unusable"
+            else:
+                state = "used"
+            if state == "used":
                 cc = usage.get("cache_creation") or {}
                 c5 = cc.get("ephemeral_5m_input_tokens") or 0
                 c1 = cc.get("ephemeral_1h_input_tokens") or 0
@@ -164,11 +203,12 @@ def parse_lines(data, path_hint=""):
         elif kind == "user":
             content = (rec.get("message") or {}).get("content")
             if not isinstance(content, list):
-                continue
+                content = []
             for block in content:
                 if not isinstance(block, dict) or block.get("type") != "tool_result":
                     continue
                 tid = block.get("tool_use_id")
+                state = "used"
                 if block.get("is_error"):
                     out["tool_errors"].append(tid)
                 text = json.dumps(block.get("content")).encode() if not isinstance(block.get("content"), str) \
@@ -179,6 +219,8 @@ def parse_lines(data, path_hint=""):
         elif kind == "system":
             sub = rec.get("subtype")
             uid = rec.get("uuid")
+            if sub in ("turn_duration", "compact_boundary", "api_error"):
+                state = "used" if uid else "unusable"
             if sub == "turn_duration" and uid:
                 out["turns"].append((uid, sid, t, rec.get("durationMs") or 0, rec.get("messageCount") or 0))
             elif sub == "compact_boundary" and uid:
@@ -190,6 +232,12 @@ def parse_lines(data, path_hint=""):
         else:
             s = session(sid)
             typ = rec.get("type")
+            if typ == "session-owner":
+                state = "used" if rec.get("accountUuid") else "unusable"
+            elif typ == "ai-title":
+                state = "used" if rec.get("aiTitle") else "unusable"
+            elif typ == "cost-state":
+                state = "used" if rec.get("totalCostUSD") is not None else "unusable"
             if typ == "session-owner" and rec.get("accountUuid"):
                 s["account"] = rec["accountUuid"]
             elif typ == "ai-title" and rec.get("aiTitle"):
@@ -198,6 +246,7 @@ def parse_lines(data, path_hint=""):
                 s["cost_state"] = rec.get("totalCostUSD")
                 s["lines_added"] = rec.get("totalLinesAdded")
                 s["lines_removed"] = rec.get("totalLinesRemoved")
+        counts[label, state] += 1
     out["messages"] = list(out["messages"].values())
     return out
 
@@ -297,6 +346,11 @@ def ingest_transcripts(conn, workers=None):
                 write(conn, rows)
         if written:
             db.refresh_hours(conn, min(written))
+        counts = collections.Counter()
+        for _, rows, _ in results:
+            if rows:
+                counts.update(rows["counts"])
+        db.count_lines(conn, counts)
         for path, rows, new_offset in results:
             st = stats[path]
             conn.execute("INSERT OR REPLACE INTO files VALUES (?,?,?,?,?)",
@@ -361,14 +415,20 @@ def ingest_history(conn):
 
 
 def sync_accounts(conn):
-    """Map each login's account UUID to its number, so sessions show which seat ran them."""
+    """Map each login's account UUID to its number, so sessions show which seat ran them.
+
+    When two logins are the same account, the lower number keeps it: a second login
+    as the home account must not move the home account's sessions to that seat.
+    """
+    seen = set()
     with conn:
         for n, _, cfg in config.account_dirs():
             try:
                 acct = json.loads(cfg.read_text()).get("oauthAccount") or {}
             except (OSError, ValueError):
                 continue
-            if acct.get("accountUuid"):
+            if acct.get("accountUuid") and acct["accountUuid"] not in seen:
+                seen.add(acct["accountUuid"])
                 conn.execute("INSERT OR REPLACE INTO accounts VALUES (?,?,?,?,?)",
                              (acct["accountUuid"], n, acct.get("emailAddress"), acct.get("organizationRole"),
                               acct.get("organizationName")))

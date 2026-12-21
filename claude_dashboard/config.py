@@ -3,8 +3,10 @@
 Settings come from ~/.config/claude-dashboard/config.json when it exists, then
 from the environment. Every value has a default, so the file is optional.
 """
+import hashlib
 import json
 import os
+import re
 from pathlib import Path
 
 HOME = Path.home()
@@ -119,6 +121,15 @@ PRICES = {
 }
 
 
+# Bump when cost() changes how it turns tokens into dollars.
+COST_FORMULA = 1
+
+
+def prices_version():
+    """Changes when the price table or the formula does, so the stored costs are recomputed (db.reprice)."""
+    return hashlib.sha256(repr((sorted(PRICES.items()), COST_FORMULA)).encode()).hexdigest()[:12]
+
+
 def model_key(model):
     """claude-opus-5-5[1m] and claude-haiku-4-5-20251001 price as their base model."""
     m = (model or "").split("[")[0]
@@ -130,7 +141,23 @@ def model_key(model):
     return None
 
 
+DATED = re.compile(r"-\d{8}$")
+
+
+def assumed_price(model):
+    """The table entry a model borrows its price from when the table does not list it, else None.
+
+    claude-opus-5-6 is priced as claude-opus-5 until the table has it. A dated id (claude-haiku-4-5-20251001)
+    is its base model and borrows nothing.
+    """
+    m = (model or "").split("[")[0]
+    key = model_key(model)
+    return key if key is not None and key not in (m, DATED.sub("", m)) else None
+
+
 def cost(model, inp, out, cache_read, cache_5m, cache_1h, fast=False):
+    """Dollars at list price. A model the table lacks costs 0 here, and one it only matches by prefix gets
+    that entry's price; api.unpriced() reports both."""
     key = model_key(model)
     if key is None:
         return 0.0
