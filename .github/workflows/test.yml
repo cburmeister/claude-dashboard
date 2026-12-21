@@ -11,9 +11,10 @@ permissions:
 jobs:
   test:
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
-        python: ["3.9", "3.13"]
+        python: ["3.11", "3.13"]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
@@ -23,6 +24,14 @@ jobs:
       - run: make test
       - name: The dashboard is valid JSON
         run: python -m json.tool grafana/dashboards/claude-dashboard.json > /dev/null
+
+  # The Python that macOS ships is 3.9, the oldest one the README names.
+  macos-system-python:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: /usr/bin/python3 --version
+      - run: make test PYTHON=/usr/bin/python3
 
   compose:
     runs-on: ubuntu-latest
